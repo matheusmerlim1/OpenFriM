@@ -13,9 +13,18 @@ from pathlib import Path
 
 import pytest
 
+from nucleo.seguranca import release as REL
+
 RAIZ = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="instalador do Windows")
+Ed25519PrivateKey = pytest.importorskip("cryptography.hazmat.primitives.asymmetric.ed25519").Ed25519PrivateKey
 CHAVE = r"Software\OpenFriM-teste-instalador"
+
+
+def _publica(k) -> str:
+    import base64
+    from cryptography.hazmat.primitives import serialization as S
+    return base64.b64encode(k.public_key().public_bytes(S.Encoding.Raw, S.PublicFormat.Raw)).decode()
 
 
 class _Quieto(http.server.SimpleHTTPRequestHandler):
@@ -35,19 +44,24 @@ class Caso:
         (self.local / "Programs" / "OpenSees3.8.0" / "bin").mkdir(parents=True)
         self.opensees = self.local / "Programs" / "OpenSees3.8.0" / "bin" / "OpenSees.exe"
         self.opensees.write_bytes(b"")
+        self.chave = Ed25519PrivateKey.generate()                         # par TEMPORÁRIO (a chave real fica fora)
         self.publicar("1")
         subprocess.check_call([sys.executable, "-P", str(RAIZ / "ferramentas" / "gerar_instalador.py"),
-                               f"--teste=http://127.0.0.1:{porta}/app.zip,{base}"], stdout=subprocess.DEVNULL)
+                               f"--teste=http://127.0.0.1:{porta}/app.zip,{base}", f"--chave={_publica(self.chave)}"],
+                              stdout=subprocess.DEVNULL)
         self.exe = base / "teste.exe"
 
-    def publicar(self, versao: str, estragado=False):
+    def publicar(self, versao: str, estragado=False, chave=None, itens=None):
+        """Pacote + .sig (assinado com a chave do teste; outra chave = versão não oficial; estragado = o .sig
+        autentica outro SHA-256)."""
         arq = self.web / "app.zip"
         with zipfile.ZipFile(arq, "w") as z:
-            z.writestr("OpenFriM/OpenFriM.exe", "programa " + versao)
-            z.writestr("OpenFriM/versao.json", "{}")
-            z.writestr("OpenFriM/_internal/lib" + versao + ".dll", versao)
+            for nome, txt in (itens or {"OpenFriM/OpenFriM.exe": "programa " + versao, "OpenFriM/versao.json": "{}",
+                                        "OpenFriM/_internal/lib" + versao + ".dll": versao}).items():
+                z.writestr(nome, txt)
         sha = "0" * 64 if estragado else hashlib.sha256(arq.read_bytes()).hexdigest()
-        (self.web / "app.zip.sha256").write_text(f"{sha}  app.zip\n")
+        sig = (chave or self.chave).sign(REL.mensagem("app.zip", sha))
+        (self.web / "app.zip.sig").write_text(REL.montar("app.zip", sha, sig), newline="\n")
 
     def rodar(self, *args, exe=None) -> tuple[int, str]:
         tmp = self.base / "tmp"
@@ -162,6 +176,32 @@ def test_download_que_nao_confere_mantem_a_versao_instalada(caso):
     caso.publicar("2", estragado=True)
     cod, log = caso.rodar("/atualizar")
     assert cod == 1 and "SHA-256" in log and (caso.padrao / "OpenFriM.exe").read_text() == "programa 1"
+
+
+def test_pacote_sem_assinatura_oficial_nao_e_instalado(caso):
+    """Atualização assinada (r64): pacote assinado com outra chave, sem .sig ou com .sig de outro arquivo é recusado
+    e a versão instalada fica."""
+    assert caso.rodar()[0] == 0
+    caso.publicar("2", chave=Ed25519PrivateKey.generate())
+    cod, log = caso.rodar("/atualizar")
+    assert cod == 1 and "não confere com a chave" in log and "Nada foi instalado" in log
+    caso.publicar("2")
+    txt = (caso.web / "app.zip.sig").read_text().replace("\napp.zip\n", "\noutro.zip\n")
+    (caso.web / "app.zip.sig").write_text(txt, newline="\n")
+    cod, log = caso.rodar("/atualizar")
+    assert cod == 1 and "outro arquivo" in log
+    (caso.web / "app.zip.sig").unlink()
+    cod, log = caso.rodar("/atualizar")
+    assert cod == 1 and "não tem assinatura" in log
+    assert (caso.padrao / "OpenFriM.exe").read_text() == "programa 1"
+
+
+def test_zip_com_caminho_para_fora_da_pasta_e_recusado(caso):
+    """Zip-slip: mesmo assinado, item "..\\" não é extraído para fora do destino."""
+    caso.publicar("1", itens={"OpenFriM/OpenFriM.exe": "programa 1", "OpenFriM/../../fora.txt": "x"})
+    cod, log = caso.rodar()
+    assert cod == 1 and "caminho inválido" in log
+    assert not (caso.local / "Programs" / "fora.txt").exists() and not (caso.local / "fora.txt").exists()
 
 
 def test_arquivo_preso_no_meio_da_troca_volta_tudo(caso):

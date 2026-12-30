@@ -24,6 +24,8 @@ RAMO = "main"
 API = f"https://api.github.com/repos/{REPO}"
 PAGINA = "https://matheusmerlim1.github.io/OpenFriM/"
 DOWNLOAD = f"https://github.com/{REPO}/releases/latest"
+PACOTE = "OpenFriM-windows.zip"
+URL_SIG = f"{DOWNLOAD}/download/{PACOTE}.sig"     # assinatura Ed25519 do pacote (nucleo/seguranca/release.py)
 TIMEOUT = 6.0
 DESLIGAR = "OPENFRIM_SEM_ATUALIZACAO"           # variável de ambiente: não procura (testes, máquinas sem rede)
 
@@ -221,6 +223,24 @@ def procurar(local: str | None = None, abrir=None, raiz: Path | None = None, rel
         return Resultado(local, remoto, [_alteracao(c) for c in lista])
     except (urllib.error.URLError, OSError, ValueError, KeyError, TimeoutError) as e:
         return Resultado(local, None, erro=f"sem acesso ao GitHub: {e}")
+
+
+def conferir_release(abrir=None) -> str | None:
+    """Antes de chamar o instalador: a assinatura do pacote do último release confere com a chave pública embutida?
+    None = sim; senão o motivo (não atualizar). O instalador confere de novo, com o pacote baixado (SHA-256)."""
+    import urllib.request
+    from .seguranca import release as REL
+    abrir = abrir or urllib.request.urlopen
+    try:
+        req = urllib.request.Request(URL_SIG, headers={"User-Agent": "OpenFriM"})
+        with abrir(req, timeout=TIMEOUT) as r:
+            txt = r.read(REL.MAX_SIG + 1)
+        REL.conferir_sig(txt, PACOTE)
+        return None
+    except REL.AssinaturaInvalida as e:
+        return str(e)
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+        return "sem acesso à assinatura do pacote"
 
 
 def chamar_instalador() -> bool:

@@ -100,3 +100,23 @@ def test_faixa_ver_malha_no_grupo_e_configurar_so_em_cascas(j):
     assert CC.em_cascas(j.proj.sap)
     j.cb_modelo.setCurrentIndex(j.cb_modelo.findData("barras"))
     assert not j.col_cfg_casca.isVisibleTo(j.col_cfg_casca.parentWidget())
+
+
+@pytest.mark.parametrize("largura", [1280, 1366])
+def test_configurar_cascas_e_ver_malha_com_o_nome_na_faixa(j, largura):
+    """29/dez ("não tem o botão para configurar a casca"): compactada, a faixa deixava os dois só como ícone pequeno;
+    Configurar cascas… agora é botão grande e os dois ficam com o nome em 1280/1366 px."""
+    from PySide6.QtCore import Qt
+    from interface.janela.casca_ribbon import _recompactar
+    j.resize(largura, 800)
+    j.show()
+    j.cm.mostrar("6 Análise e ajustes")
+    j.cb_modelo.setCurrentIndex(j.cb_modelo.findData("cascas"))
+    from PySide6.QtWidgets import QApplication
+    QApplication.processEvents()
+    _recompactar(j.col_cfg_casca)
+    pg = j.cm.paginas["6 Análise e ajustes"]
+    for nome in ("Configurar cascas…", "Ver malha", "Combinações"):   # Combinações sumia ao trocar para Cascas
+        assert pg.botoes[nome].toolButtonStyle() != Qt.ToolButtonIconOnly, nome
+    assert pg.botoes["Configurar cascas…"].toolButtonStyle() == Qt.ToolButtonTextUnderIcon
+    j.hide()

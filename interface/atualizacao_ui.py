@@ -81,11 +81,26 @@ class DialogoAtualizacao(QDialog):
         self.escolha = escolha
         self.accept() if escolha != self.DEPOIS else self.reject()
 
-    def atualizar(self, aplicar=None):
+    def _assinatura_ok(self, conferir=None) -> bool:
+        """Atualização assinada (r64): pacote sem a assinatura oficial não é instalado — avisa e fica como está."""
+        motivo = (conferir or A.conferir_release)()
+        if motivo is None:
+            return True
+        from PySide6.QtWidgets import QMessageBox
+        from nucleo.idioma import formatar, t
+        self.log.appendPlainText("\n" + formatar("Atualização recusada: {}. Nada foi instalado.", t(motivo)))
+        if self.isVisible():
+            QMessageBox.warning(self, "Atualização do OpenFriM",
+                                formatar("Atualização recusada: {}. Nada foi instalado.", t(motivo)))
+        return False
+
+    def atualizar(self, aplicar=None, conferir=None):
         self.escolha = self.ATUALIZAR
         if not self.clone and A.instalado_pelo_instalador():
             pai = self.parent()
             if pai is not None and hasattr(pai, "_descartar_ok") and not pai._descartar_ok():
+                return
+            if not self._assinatura_ok(conferir):
                 return
             if A.chamar_instalador():                          # ele espera o programa fechar, troca e abre de novo
                 self.accept()

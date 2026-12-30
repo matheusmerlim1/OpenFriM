@@ -32,6 +32,7 @@ os.environ["OPENFRIM_ERROS"] = str(_SESSAO / "erros")
 # tentam abrir) a assinatura real do usuário nem os textos padrão do carimbo dele
 os.environ["OPENFRIM_ASSINATURA"] = str(_SESSAO / "assinatura")
 os.environ["OPENFRIM_DETALHE_PREFS"] = str(_SESSAO / "detalhamento.json")
+os.environ["OPENFRIM_CHAVE_LOCAL"] = str(_SESSAO / "chave_cache")     # r64: selo HMAC dos caches (seguranca/selo)
 for _p in ("trabalho", "erros"):
     (_SESSAO / _p).mkdir()
 
@@ -98,6 +99,22 @@ def _esquecer_flambagem_guardada():
     from nucleo import flambagem_memoria
     flambagem_memoria.limpar()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _soltar_fatoracoes():
+    """Tempo r65: estrutura, cascas e fatorações guardadas (solver_lote, solver_casca_cache) saem no fim de cada
+    teste — o guardado do último modelo (centenas de MB no andaime/galpão de teste) ficava até o próximo modelo
+    grande e somava aos picos dos testes seguintes na sessão inteira do pytest. Só os módulos já carregados."""
+    yield
+    import sys
+    for nome in ("nucleo.solver_lote", "nucleo.solver_casca_cache"):
+        m = sys.modules.get(nome)
+        if m is not None:
+            m.limpar()
+    sd = sys.modules.get("nucleo.superlu_dono")
+    if sd is not None:
+        sd.esperar()                                     # as donas soltam as fatorações já mandadas
 
 
 @pytest.fixture(autouse=True)

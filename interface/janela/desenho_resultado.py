@@ -50,10 +50,11 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
         pts = g["pontos"].copy()
         tam = self._tam()
         escalares, titulo, cab = None, "", ""
+        self._face_legenda = None                               # casca-4: face da casca na legenda (topo/fundo/meio)
         if rod and len(rod.passos) > 1:
             self.lb_passo.setText(f"passo {passo + 1}/{len(rod.passos)} — fator {rod.passos[passo].fator_carga:.3f}")
         rot_p, rot_t = [], []
-        g_pts0 = None                                           # eixo indeformado (diagramas)
+        g_pts0, cab_tensao = None, None                         # eixo indeformado (diagramas); cabeçalho σ
 
         if vista == "Razão (norma)":                      # linhas, diagrama ou perfis 3D (interface.janela.vista_razao)
             from interface.janela.vista_razao import desenhar_razao
@@ -86,8 +87,8 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
                 escalares = og.converter(self.proj.tensao_elementos(rod, tp, passo), "tensao")
                 un = og.unidade("tensao")
                 titulo = f"σ ({un})" if tp != "von_mises" else f"σvM ({un})"
-                cab = (f"{combo} — {ANALISES[rod.analise]} — {self.proj.TENSOES[tp]}; máxima "
-                       f"{og.texto(float(escalares.max()) if len(escalares) else 0.0)} {un}")
+                cab_tensao = (f"{combo} — {ANALISES[rod.analise]} — {self.proj.TENSOES[tp]}; máxima ", f" {un}")
+                cab = og.texto(float(escalares.max()) if len(escalares) else 0.0).join(cab_tensao)
                 if self.ck_valores.isChecked():
                     meio = pts[g["elementos"]].mean(axis=1)
                     for k in self._espalhar(meio, escalares, 0.05 * tam, maximo=30)[:30]:
@@ -129,11 +130,17 @@ class DesenhoResultadoMixin(DesenhoModeloMixin):
         cas = cascas_lote(self.proj, combo, rod, passo) if rod is not None and vista != "Razão (norma)" else None
         sv = self._valores_casca(vista, cas, rod, passo)
         if sv is not None and vista in TENSAO_VISTA:
-            cab += f" — casca: {self.face_casca().lower()}"
+            if cab_tensao is not None and len(sv):              # 29/dez: só barras → "máxima 0 MPa" em cascas
+                cab = self.grafico.texto(float(np.max(np.r_[escalares, sv]))).join(cab_tensao)
+            cab += f" — casca: {self.face_casca()}"             # sem lower(): o nome da face tem tradução
+            self._face_legenda = self.face_casca()
         if (escalares is not None and vista != "Razão (norma)"
                 and self.grafico.estilo(vista).modo == "fator"):        # como o SAP: valor ÷ limite, de 0 a 1
             escalares, sv, titulo, cab = self._para_fator(vista, escalares, sv, cas, g, pts, tam, rot_p, rot_t, cab)
         todos =escalares if sv is None else (sv if escalares is None or not len(escalares) else np.r_[escalares, sv])
+        if escalares is not None and not np.size(todos):  # 29/dez: em CASCAS, vista sem valor (zero-size array no min)
+            escalares = None
+            cab += " — sem valores desta vista no modelo em cascas"
         diagrama_on = vista.startswith("Esforço") and self.ac_diagrama.isChecked() and rod is not None
         # tensões e deslocamentos também como diagrama (faixa preenchida no eixo indeformado, como o SAP2000); com o
         # filtro ligado, barras coloridas: o diagrama não mostra o filtro e ele era ignorado sem aviso (18/dez)

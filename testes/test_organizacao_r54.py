@@ -42,6 +42,7 @@ def test_metodos_movidos_iguais_e_nada_sumiu(arq, classe, novo, mixin):
     r57 = {"_comp_max", "desenhar", "_desenhar"}           # tempo r57: versão do modelo e barra mais longa guardadas
     assert set(antes) <= set(fica) | set(foi) and (set(fica) | set(foi)) - set(antes) <= r57
     r56 = {"ler_rodada", "gravar_rodada", "chave_rodada"}   # tempo r56: flambagem guardada por assinatura
+    r56 |= {"ler", "gravar"}                                # tempo r64: selo HMAC na gravação/leitura do pickle
     for nome, d in {**fica, **foi}.items():
         assert d == antes.get(nome) or nome in r56 | r57, nome
 
@@ -85,6 +86,7 @@ def test_cache_disco_base_mesmo_codigo_e_mesmos_objetos():
     foi = _funcoes((RAIZ / "nucleo/cache_disco_base.py").read_text(encoding="utf-8"))
     assert set(fica) | set(foi) == set(antes) and not set(fica) & set(foi)
     r56 = {"ler_rodada", "gravar_rodada", "chave_rodada"}   # tempo r56: flambagem guardada por assinatura
+    r56 |= {"ler", "gravar"}                                # tempo r64: selo HMAC na gravação/leitura do pickle
     for nome, d in {**fica, **foi}.items():
         assert d == antes[nome] or nome in r56, nome
     for nome in (*foi, "SO_TEXTO", "FICA", "_codigo"):

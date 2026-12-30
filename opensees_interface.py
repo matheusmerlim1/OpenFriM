@@ -9,6 +9,9 @@ if __name__ == "__main__":
     # trabalho dele e sai aqui, antes de abrir cópia local, janela ou interface
     import multiprocessing
     multiprocessing.freeze_support()
+    if "--verificar-integridade" in sys.argv:          # manifesto assinado (nucleo/seguranca/integridade.py)
+        from nucleo.seguranca import integridade
+        sys.exit(integridade.principal())
     from nucleo import blas_threads
     blas_threads.limitar()      # antes do numpy: OpenBLAS com até 8 threads (~1,3 GB a menos de memória reservada)
     # exe aberto da rede: roda da cópia local (nucleo/copia_local.py) — ANTES de carregar Qt/VTK pela rede

@@ -107,21 +107,38 @@ def _rodar_varias(proj, combos: list[str], analise: str, motor: str, progresso) 
         prog_l = (lambda k, tot, c: progresso(n0 + k, len(combos), c)) if progresso else None
         feitos.update(rodar_lote(proj, [c for c in combos if c not in feitos], prog_l))
     resto = [c for c in combos if c not in feitos]
-    n, gdl = 1, 0
+    n, gdl, gdl_c = 1, 0, 0
     seguros = {proj._seguro(c) for c in resto}          # arquivos de trabalho por nome: sem colisão entre threads
     if em_paralelo(motor, analise) and len(resto) > 1 and len(seguros) == len(resto):
         for c in resto:
             try:
-                gdl = max(gdl, 6 * len(proj.malha_geo(c).nos))   # só a geometria (sem montar o Modelo da combinação)
+                geo = proj.malha_geo(c)                 # só a geometria (sem montar o Modelo da combinação)
+                gdl = max(gdl, 6 * len(geo.nos))
+                gdl_c = max(gdl_c, 6 * len({n for cs in getattr(geo, "cascas", None) or () for n in cs["nos"]}))
             except Exception:  # noqa: BLE001 — o erro volta pela rodada dessa combinação
                 pass
-        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor, analise))
+        n = PA.trabalhadores(len(resto), PA.mb_por_rodada(gdl, motor, analise, gdl_c))   # r65: nós de casca
     base = len(feitos)
+    if n > 1 and _primeira_sozinha(proj, motor, analise):
+        c0 = resto.pop(0)                                # casca-4: monta e fatora UMA vez; as outras só resolvem
+        feitos[c0] = PA.mapear(lambda c: proj.rodar(c, analise, motor), [c0], 1)[0]
+        base += 1
+        if progresso:
+            progresso(base, len(combos), c0)
     prog = (lambda k, tot, c: progresso(base + k, len(combos), c)) if progresso else None
     with _lote_flambagem(motor, analise, len(resto), gdl, n) as n:
         out = dict(zip(resto, PA.mapear(lambda c: proj.rodar(c, analise, motor), resto, n, prog)))
     out.update(feitos)
     return [out[c] for c in combos]
+
+
+def _primeira_sozinha(proj, motor: str, analise: str) -> bool:
+    """1ª ordem do interno em CASCAS: a 1ª combinação roda sozinha antes das threads. Casca-4: as threads começavam
+    juntas e cada uma montava a K das cascas (e a fila da fatoração) ao mesmo tempo — no modelo de 28 tubos de 2 mm
+    (35 mil cascas) o Verificar sem Analisar antes parava em MemoryError num teto de 3,3 GB que a 1ª ordem sozinha
+    (1,2 GB) e as seguintes (só a solução, a K e a LU guardadas no molde) cabiam com folga."""
+    from .casca_config import em_cascas
+    return (motor, analise) == ("interno", "1a") and em_cascas(proj.sap)
 
 
 @contextmanager

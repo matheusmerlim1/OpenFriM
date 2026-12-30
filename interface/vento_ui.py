@@ -24,6 +24,19 @@ def _spin(v, lo, hi, dec=2, suf=""):
     return w
 
 
+def _largura_itens(cb) -> int:
+    """Largura para o maior item da lista como está na tela (no idioma da interface): texto + seta e margens do
+    estilo (sizeFromContents, como o próprio QComboBox)."""
+    from PySide6.QtCore import QSize
+    from PySide6.QtWidgets import QStyle, QStyleOptionComboBox
+    from interface.idioma_qt import exibido
+    fm = cb.fontMetrics()
+    larg = max((fm.horizontalAdvance(exibido(cb, "itemText", k)) for k in range(cb.count())), default=0)
+    op = QStyleOptionComboBox()
+    cb.initStyleOption(op)
+    return cb.style().sizeFromContents(QStyle.CT_ComboBox, op, QSize(larg + 8, fm.height()), cb).width()
+
+
 class DialogoVento(QDialog):
     def __init__(self, pai, m, dados: dict | None = None, escolhidas: list[int] | None = None):
         """escolhidas = barras escolhidas na vista (botão "Escolher na vista…"); None = automático."""
@@ -142,10 +155,19 @@ class DialogoVento(QDialog):
         for cb in self.findChildren(QComboBox):                    # textos longos não alargam a janela
             cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             cb.setMinimumContentsLength(24)
+        for f in (f1, f2):                          # r50: rótulo em cima do campo — a lista tem o texto inteiro
+            f.setRowWrapPolicy(QFormLayout.WrapAllRows)  # (cortava em 235 px: "II — campo aberto plano, poucos ob")
+
         self._modo()
         self._direcao()
         from interface.ordem_tab import ligar as ligar_tab
         ligar_tab(self)                                             # Tab na ordem da tela (UX A18)
+
+    def showEvent(self, ev):
+        """r50: listas com a largura do maior item, medida já com a fonte da tela (antes de aparecer, a menor)."""
+        for cb in (self.cb_cat, self.cb_cls, self.cb_s3, self.cb_modo):
+            cb.setMinimumWidth(_largura_itens(cb))
+        super().showEvent(ev)
 
     # ---- leitura
     def secoes(self) -> list[str]:

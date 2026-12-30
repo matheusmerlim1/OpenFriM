@@ -142,13 +142,13 @@ def com_normais(j, sol: pv.PolyData) -> pv.PolyData:
         chave, ref = ("base", o[2]), o[1]
     else:
         chave, ref = ("geo", _chave_geo(sol)), None
-    c = getattr(j, "_solidos_normais", None)
-    if c is None or c[0] != chave or c[1] is not ref:
+    c = _achar(j, "_solidos_normais", lambda c: c[0] == chave and c[1] is ref)
+    if c is None:
         tmp = sol.copy(deep=False)
         tmp.point_data["resultado"] = np.arange(sol.n_points, dtype=float)
         nm = tmp.compute_normals(**NORMAIS)
         c = (chave, ref, nm, np.asarray(nm.point_data["resultado"]).astype(np.int64))
-        j._solidos_normais = c                    # a última geometria (as figuras de uma vista vêm seguidas)
+        _guardar(j, "_solidos_normais", c)        # as últimas geometrias (as figuras de uma vista vêm seguidas)
     out = c[2].copy(deep=False)
     out.point_data["resultado"] = np.asarray(sol.point_data["resultado"])[c[3]]
     return out
@@ -159,15 +159,33 @@ def com_origem(j, b: dict, D: np.ndarray, escalares) -> pv.DataSet:
     ler os pontos do sólido para saber a geometria."""
     d = np.ascontiguousarray(np.asarray(D, float))
     h = hashlib.blake2b(repr(d.shape).encode() + d.tobytes(), digest_size=16).hexdigest()
-    c = getattr(j, "_solidos_fundidos", None)              # r26: a mesma (malha, deformada) — nas figuras da memória
-    if c is None or c[0] is not b or c[1] != h:            # a indeformada de todas as combinações e vistas: os
-        geo = deformados(b, D, None, _indices=True)        # pontos fundidos uma vez; cada desenho só copia os valores
-        c = (b, h, geo, np.asarray(geo.point_data["resultado"]).astype(np.int64))
-        j._solidos_fundidos = c
+    c = _achar(j, "_solidos_fundidos", lambda c: c[0] is b and c[1] == h)   # r26: a mesma (malha, deformada) — nas
+    if c is None:                                          # figuras da memória a indeformada de todas as combinações
+        geo = deformados(b, D, None, _indices=True)        # e vistas: os pontos fundidos uma vez; cada desenho só
+        c = (b, h, geo, np.asarray(geo.point_data["resultado"]).astype(np.int64))      # copia os valores
+        _guardar(j, "_solidos_fundidos", c)
     sol = c[2].copy(deep=False)
     sol.point_data["resultado"] = _valores(b, escalares)[c[3]]
     j._solido_origem = (sol, b, h)
     return sol
+
+
+GUARDADOS = 2               # r66: deformada (Deformada, esforços, tensões) e indeformada (Razão): trocar entre elas
+                            # refazia a fusão e as normais (~0,14 s no galpão de 2 122 barras); ~35 MB por geometria
+
+
+def _achar(j, nome: str, igual):
+    """O guardado em j.<nome> (lista, o usado por último no fim) que satisfaz igual(item); None se não há."""
+    for c in getattr(j, nome, None) or ():
+        if igual(c):
+            _guardar(j, nome, c)                   # usado agora: vai para o fim (sai o menos usado)
+            return c
+    return None
+
+
+def _guardar(j, nome: str, c) -> None:
+    lista = [x for x in (getattr(j, nome, None) or ()) if x is not c][-(GUARDADOS - 1):] + [c]
+    setattr(j, nome, lista)
 
 
 def _valores(b: dict, escalares) -> np.ndarray:

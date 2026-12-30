@@ -5,7 +5,9 @@ otimizada; escolhe as normas e o fator — quero 0,8 de todas as normas — e o 
 Aba "Variáveis e faixas": as variáveis do modelo (nucleo/otimizacao/variaveis) agrupadas por treliça/membro/seções,
 cada uma com a caixa de variar, o passo (cotas) ou a ordem/série (perfis) e a barra de faixa (interface/
 otimizada_faixa); normas, fator, motor e combinações; o total de rodadas (produto) com aviso e limite.
-Aba "Resultados": tabela ordenável e gráfico (interface/otimizada_resultados); Aplicar ao modelo (com Ctrl+Z, pela
+Aba "Resultados": tabela ordenável (interface/otimizada_resultados) e gráfico com a lista "Gráfico:" (interface/
+otimizada_grafico: massa × razão, o padrão, e as opções em linha na ordem da faixa); Adotar a variante no modelo
+(interface/otimizada_adotar: botão com o nome da escolhida, clique no gráfico, duplo clique na tabela; Ctrl+Z pela
 janela principal) e Gerar relatório comparativo (nucleo/otimizacao/relatorio, nos formatos do Salvar resultados como).
 As variantes rodam numa linha de fundo (interface/otimizada_rodador) com barra de progresso, tempo restante e
 Cancelar."""
@@ -18,14 +20,17 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QGroupBox, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QSplitter,
                                QTabWidget, QVBoxLayout, QWidget)
 
+from interface.otimizada_adotar import AdotarMixin
 from interface.otimizada_faixa import LinhaVariavel
 from interface.otimizada_execucao import ExecucaoOtimizadaMixin, _foto  # noqa: F401 (r52: _foto reexportado)
-from interface.otimizada_resultados import GraficoOtim, TabelaResultados
+from interface.otimizada_grafico import GraficoOtim
+from interface.otimizada_resultados import TabelaResultados
+from nucleo.otimizacao import grafico as GR
 from nucleo.otimizacao import faixas as F
 from nucleo.otimizacao import variaveis as V
 
 
-class DialogoOtimizada(ExecucaoOtimizadaMixin, QDialog):
+class DialogoOtimizada(AdotarMixin, ExecucaoOtimizadaMixin, QDialog):
     def __init__(self, pai, proj, aplicar=None, cfg=None, motor: str | None = None):
         """aplicar(variaveis, valores) → texto: põe a variante no modelo do usuário (a janela guarda o Ctrl+Z)."""
         super().__init__(pai)
@@ -38,7 +43,7 @@ class DialogoOtimizada(ExecucaoOtimizadaMixin, QDialog):
         self.fator_rodado = 0.8
         self._th = self._rod = None
         self._aplicou = False
-        self.variaveis_rodadas, self.faixas_rodadas = [], {}
+        self.variaveis_rodadas, self.faixas_rodadas, self.valores_rodados = [], {}, {}
         v = QVBoxLayout(self)
         self.abas = QTabWidget()
         self.abas.addTab(self._aba_variaveis(motor), "1 Variáveis e faixas")
@@ -55,7 +60,7 @@ class DialogoOtimizada(ExecucaoOtimizadaMixin, QDialog):
         v = QVBoxLayout(w)
         lb = QLabel("Marque o que pode variar e arraste a barra de cada um: a alça da esquerda dá quantos valores "
                     "abaixo do atual, a da direita quantos acima. Cada combinação vira uma cópia do modelo, "
-                    "analisada e verificada pelas normas marcadas — o seu modelo só muda em \"Aplicar ao modelo\".")
+                    "analisada e verificada pelas normas marcadas — o seu modelo só muda em \"Adotar no modelo\".")
         lb.setWordWrap(True)
         v.addWidget(lb)
         self.area = QScrollArea()
@@ -165,16 +170,16 @@ class DialogoOtimizada(ExecucaoOtimizadaMixin, QDialog):
         v.addWidget(self.lb_resumo)
         sp = QSplitter(Qt.Vertical)
         self.tabela = TabelaResultados()
-        self.grafico = GraficoOtim(self.cfg)
         sp.addWidget(self.tabela)
-        sp.addWidget(self.grafico)
-        sp.setSizes([360, 240])
+        sp.addWidget(self._caixa_grafico())
+        sp.setSizes([340, 280])
         v.addWidget(sp, 1)
         h = QHBoxLayout()
-        self.bt_aplicar = QPushButton("Aplicar ao modelo")
-        self.bt_aplicar.setToolTip("Põe no seu modelo os valores da variante escolhida na tabela (sem escolha: a "
-                                   "ótima). Ctrl+Z desfaz.")
+        self.bt_aplicar = QPushButton("Adotar a ótima no modelo")
+        self.bt_aplicar.setToolTip("Põe no seu modelo os valores da variante escolhida na tabela ou no gráfico (sem "
+                                   "escolha: a ótima) — duplo clique numa linha também adota. Ctrl+Z desfaz.")
         self.bt_aplicar.clicked.connect(lambda: self.aplicar())
+        self.ligar_adotar()
         self.bt_relatorio = QPushButton("Gerar relatório comparativo…")
         self.bt_relatorio.setToolTip("O que aumenta e o que diminui em relação ao modelo atual, por norma, com "
                                      "tabelas e gráficos — nos formatos do Salvar resultados como (aba 7): Word, "
@@ -187,6 +192,28 @@ class DialogoOtimizada(ExecucaoOtimizadaMixin, QDialog):
         self.lb_aplicado = QLabel("")
         h.addWidget(self.lb_aplicado)
         v.addLayout(h)
+        return w
+
+    def _caixa_grafico(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        h = QHBoxLayout()
+        h.addWidget(QLabel("Gráfico:"))
+        self.cb_grafico = QComboBox()
+        for k, t in GR.MODOS.items():
+            self.cb_grafico.addItem(t, k)
+            self.cb_grafico.setItemData(self.cb_grafico.count() - 1, GR.DICA[k], Qt.ToolTipRole)
+        self.cb_grafico.setToolTip("O que o gráfico mostra: massa × razão (padrão) ou uma grandeza por variante, "
+                                   "na ordem da faixa, com o nome do perfil no eixo. Clique num ponto para escolher a "
+                                   "variante na tabela")
+        h.addWidget(self.cb_grafico)
+        h.addStretch(1)
+        v.addLayout(h)
+        opc = getattr(self.parent(), "grafico", None)
+        self.grafico = GraficoOtim(self.cfg, opc=opc if hasattr(opc, "unidade") else None)
+        self.cb_grafico.currentIndexChanged.connect(lambda _: self.grafico.definir_modo(self.cb_grafico.currentData()))
+        v.addWidget(self.grafico, 1)
         return w
 
     # ---- leitura --------------------------------------------------------------------------------------------------

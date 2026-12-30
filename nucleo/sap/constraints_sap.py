@@ -224,6 +224,9 @@ def grupos(c: dict, P: np.ndarray, para_mastan: np.ndarray) -> list[tuple[list[i
 
 def na_malha(m, mod, mapa: dict) -> None:
     """m.constraints → mod.restricoes_lin (depois das áreas)."""
+    if getattr(m, "casca_amarras", None):            # casca-5: ponta aparada soldada na parede (casca_ligacoes)
+        from nucleo.casca_ligacoes import na_malha as _amarras
+        _amarras(m, mod, mapa)
     cons = getattr(m, "constraints", None)
     if not cons:
         return

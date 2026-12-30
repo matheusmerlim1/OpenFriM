@@ -1,7 +1,7 @@
 """Árvore do estudo (como a do SOLIDWORKS Simulation): fixações, links, cargas e combinações."""
 from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QStyle, QTreeWidget, QTreeWidgetItem
+from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 from interface.estudo_pm import arvore_olho as OL
 from interface.estudo_pm.arvore_adiada import ArvoreAdiadaMixin
 from interface.estudo_pm.arvore_menu import MenuArvoreMixin
@@ -135,7 +135,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
         from PySide6.QtGui import QFont
         from interface.icones import icone
         raiz = self._item(self, titulo, ("grupo_resultados",))
-        raiz.setIcon(0, icone("res_tensao", 16))
+        raiz.setIcon(0, icone("pasta_resultados", 16))   # Tensões tem o seu
         raiz.setToolTip(0, "Clique num resultado para mostrá-lo na vista (o mesmo que a aba 7 Resultados)")
         for nome, itens in grupos:
             pai = raiz
@@ -176,7 +176,6 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
         primeira = not self.topLevelItemCount()
         self._carregando = True
         self.clear()
-        S = QStyle
         from nucleo import arvore_modelo as A
         from nucleo.esboco import ESBOCO_3D, esboco_do_modelo
         from interface.icones import icone
@@ -201,7 +200,7 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
         for c in e.get("chapas", []):                   # Chapa1, Chapa2… (Ressalto extrudado)
             de = c["esboco"] or f"{len(c.get('barras') or [])} barra(s)"     # Chapa / Área de barras: sem esboço
             ic = self._item(self, f"{c['nome']}  — {c['espessura']:g} mm, {c['material']} · {de}", ("chapa", c["nome"]))
-            ic.setIcon(0, icone("area", 16))
+            ic.setIcon(0, icone("chapa", 16))             # o do Chapa / Área (área solta = "area")
             ic.setToolTip(0, "Duplo clique: editar a chapa (espessura, direção, malha). Del: excluir.")
             AF.itens_chapa(self, ic, c)
         AF.itens(self, m, e)                            # Tratamento de canto, áreas soltas
@@ -216,11 +215,11 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
             ia.setIcon(0, icone(a["tipo"], 16))
             ia.setToolTip(0, "Duplo clique ou botão direito › Editar: reabre com a prévia. Del: excluir.")
         it = self._item(self, "Origem", ("origem",))
-        it.setIcon(0, icone("normal", 16))
+        it.setIcon(0, icone("origem", 16))            # não o "Normal a" (29/dez)
         l3 = A.linhas_3d(m)
         if l3:
             i3 = self._item(self, f"{ESBOCO_3D} — {len(l3)} linha(s)", ("plano", ESBOCO_3D))
-            i3.setIcon(0, icone("esboco", 16))
+            i3.setIcon(0, icone("esboco3d", 16))
             i3.setToolTip(0, f"{ESBOCO_3D}: duplo clique ou botão direito › Editar esboço.")
             for k in l3[:300]:
                 self._item(i3, A.texto_linha(e["linhas"][k]), ("linha", ESBOCO_3D, e["linhas"][k]["id"]))
@@ -228,12 +227,14 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
         pecas.setIcon(0, icone("membro", 16))
         from interface.estudo_pm.arvore_membros import encher as encher_membros   # grupos como filhos (22/dez)
         encher_membros(self, pecas, m)
-        mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",), S.SP_DirIcon)
+        mats = self._item(self, f"Materiais — {len(m.materiais)}", ("grupo_mat",))
+        mats.setIcon(0, icone("material", 16))   # pastas: o ícone do comando (não a pasta do Qt, 29/dez)
         for nm in m.materiais:
             self._item(mats, nm, ("material", nm))
         from interface.estudo_pm.arvore_concreto import encher as encher_concreto
         encher_concreto(self, m)                        # seções de concreto e lajes (22/dez)
-        fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",), S.SP_DirIcon)
+        fix = self._item(self, f"Acessórios de fixação — {len(m.restricoes)}", ("grupo_fix",))
+        fix.setIcon(0, icone("fixacao", 16))
         from interface.estudo_pm import arvore_grupos_carga as AG   # por grupo de configuração (23/dez)
         AG.encher_fixacoes(self, fix, m)
         if m.links:
@@ -242,7 +243,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
             for k, lk in sorted(m.links.items()):
                 lks_i = self._item(lks, texto_link(m, k), ("link", k))
                 lks_i.setToolTip(0, dica_link(m, k))
-        cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",), S.SP_DirIcon)
+        cargas = self._item(self, f"Cargas externas — {len(m.padroes)} padrão(ões)", ("grupo_cargas",))
+        cargas.setIcon(0, icone("cargas", 16))
         for p, pad in m.padroes.items():
             npt = f", {len(pad.pontos)} pontual(is)" if pad.pontos else ""
             nar = f", {len(pad.areas)} de área" if getattr(pad, "areas", None) else ""
@@ -266,7 +268,8 @@ class ArvoreEstudo(ArvoreAdiadaMixin, MenuArvoreMixin, QTreeWidget):
                 g = self._item(ip, f"Cargas de área — {len(pad.areas)}", ("grupo_area", p))
                 for k, c in enumerate(pad.areas):
                     self._item(g, texto_area(m, c), ("carga_area", p, k))
-        comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",), S.SP_DirIcon)
+        comb = self._item(self, f"Combinações — {len(m.combos)}", ("grupo_combos",))
+        comb.setIcon(0, icone("combinacao", 16))
         for c, d in m.combos.items():
             fat = " + ".join(f"{fmt(f)}·{p}" for p, f in d["casos"])
             self._item(comb, f"{c} = {fat}", ("combo", c))

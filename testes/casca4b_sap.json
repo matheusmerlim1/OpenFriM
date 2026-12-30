@@ -1,0 +1,92 @@
+{
+ "l_bi": {
+  "SAP": {
+   "U": [
+    -70.662467125,
+    -83.19647574999999
+   ],
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "U": [
+     -70.6635037966934,
+     -83.19581048093373
+    ],
+    "medida": [
+     963,
+     964,
+     965,
+     966,
+     967,
+     968,
+     969,
+     970
+    ]
+   },
+   "barras": {}
+  }
+ },
+ "l_bal": {
+  "SAP": {
+   "U": [
+    -300.811431,
+    -355.098691
+   ],
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "U": [
+     -300.7380479255306,
+     -355.01549422750537
+    ],
+    "medida": [
+     2
+    ]
+   },
+   "barras": {
+    "U": [
+     -297.17467098609427,
+     -353.3318025770854
+    ]
+   }
+  }
+ },
+ "ue_col": {
+  "SAP": {
+   "lam": 70.7448,
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "lam": 69.86558848679918
+   },
+   "barras": {
+    "lam": 42.888404019503334
+   }
+  }
+ },
+ "w_col_local": {
+  "SAP": {
+   "lam": 3819.439815,
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  },
+  "OF": {
+   "cascas": {
+    "lam": 3884.9308940428605
+   },
+   "barras": {
+    "lam": 16550.579526374688
+   }
+  }
+ }
+}

@@ -19,6 +19,11 @@ import math
 
 from .kl_global_lote import _com_k
 
+# 29/dez: compressão desprezível (deformação axial ≤ 1e-6, ~0,2 MPa no aço) = sem compressão. Antes, a viga de um
+# pórtico com N ~ 1e-6 N (ruído numérico) recebia KL = π·√(EI/(λ·N)) ~ 1e11 mm e a FLT com esse Lz dava razão ~4e6,
+# diferente conforme as threads do BLAS (test_kl_global_partes).
+EPS_N = 1e-6
+
 AVISO_SEM_LAMBDA = ("combinação sem autovalor positivo de flambagem global: K = 1 (comprimento do objeto) — "
                     "autovalores negativos (carga invertida) são ignorados")
 
@@ -28,6 +33,7 @@ def lambdas(proj, combos: list[str]) -> tuple[dict, list[str]]:
     independentes (sem nó em comum, nucleo.flambagem_partes): {combinação: Partes} — cada barra com o λ da sua
     parte (23/dez: o 1º modo de uma parte entrava no KL das barras da outra)."""
     out, avisos = {}, []
+    proj = projeto_da_flambagem(proj)
     faltam = [c for c in dict.fromkeys(combos) if (c, "flamb") not in proj.rodadas]
     if len(faltam) > 1:              # de uma vez: em processos no modelo grande (nucleo.flambagem_processos, 24/dez);
         proj.rodar_varias(faltam, "flamb", "interno")    # a que falhar roda de novo abaixo e o erro sobe como antes
@@ -46,6 +52,27 @@ def lambdas(proj, combos: list[str]) -> tuple[dict, list[str]]:
         else:
             avisos.append(f"{c}: {AVISO_SEM_LAMBDA}")
     return out, avisos
+
+
+def projeto_da_flambagem(proj):
+    """O Projeto cuja flambagem dá o λ do KL. Casca-4: no modo CASCAS a flambagem das cascas tem os modos LOCAIS das
+    paredes (o λ de uma alma/parede de tubo fina não é a carga crítica da barra) e, no modelo de 28 tubos de 2 mm
+    (35 mil cascas, 210 mil GDL), a verificação rodava a flambagem das cascas de todas as combinações e parava em
+    MemoryError. O KL é da BARRA (a verificação usa a seção e os comprimentos da barra original): λ da flambagem do
+    modelo em BARRAS — uma cópia do modelo no modo Barras (Projeto sombra, como nucleo.flambagem_fundo), guardada
+    até a próxima edição; as razões ficam as do modo Barras com os esforços integrados das cascas."""
+    from ..casca_config import em_cascas
+    if not em_cascas(proj.sap):
+        return proj
+    v = proj.__dict__.get("_versao", 0)
+    s = proj.__dict__.get("_kl_barras")
+    if s is None or s[0] != v:
+        from ..casca_config import definir_modelo
+        from ..flambagem_fundo import preparar
+        sombra = preparar(proj, [])["sombra"]
+        definir_modelo(sombra.sap, "barras")
+        proj.__dict__["_kl_barras"] = s = (v, sombra)
+    return s[1]
 
 
 class Partes:
@@ -72,7 +99,7 @@ def _lam(v, f) -> tuple:
 def fatores(sec, E: float, L: float, lam: float | None, N: float, lz: float | None = None) -> dict | None:
     """{kx, ky, kz, KL3, KL2, Lz, lambda, N} da barra (N > 0 compressão, N); None = sem compressão / sem λ.
     lz = comprimento à torção / FLT fixo (mm); sem ele, Lz = KL2."""
-    if not lam or N <= 1e-9 or L <= 0:
+    if not lam or N <= max(1e-9, EPS_N * E * float(getattr(sec, "A", 0.0) or 0.0)) or L <= 0:
         return None
     kl3 = math.pi * math.sqrt(E * sec.Ix / (lam * N))
     kl2 = math.pi * math.sqrt(E * sec.Iy / (lam * N))

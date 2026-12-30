@@ -36,7 +36,8 @@ def itens(m, lista) -> list[dict]:
             q["L"] = (q["L"] or 0.0) + it.qtd * float(it.comprimento) / 1000.0
         if it.massa_total is not None:
             q["massa"] = (q["massa"] or 0.0) + float(it.massa_total)
-    return sorted(por.values(), key=lambda q: not q["perfil"])
+    from nucleo.detalhe.blocos import linha_lista
+    return sorted(por.values(), key=lambda q: not q["perfil"]) + linha_lista(m)
 
 
 def linhas(qs: list[dict]) -> list[list[str]]:
@@ -97,6 +98,6 @@ def grupo(ret: F.Ret, tab: dict):
     for i, row in enumerate(lin):
         y = yc - (i + 0.5) * hl
         for c, (x0, x1, s) in enumerate(zip(xs[:-1], xs[1:], row)):
-            pr.append(("t", x0 + T.PAD, y, T.H_TXT, s, "em", 0.0) if c == 1 else
-                      ("t", (x0 + x1) / 2, y, T.H_TXT, s, "cm", 0.0))
+            pr.append(("t", x0 + T.PAD, y, T.H_TXT, s, "em", 0.0) if c == 1 and str(s).strip() else
+                      ("t", (x0 + x1) / 2, y, T.H_TXT, T.celula(s), "cm", 0.0))
     return Grupo("tabela:consolidada", "TABELA", (ret.x, ret.y), pr, "tabela")

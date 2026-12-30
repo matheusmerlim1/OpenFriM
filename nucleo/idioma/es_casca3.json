@@ -1,8 +1,16 @@
 {
  "exato": {
-  "nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação": "ningún modo de pandeo: ninguna cáscara o barra comprimida en esta combinación"
+  "nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação": "ningún modo de pandeo: ninguna cáscara o barra comprimida en esta combinación",
+  "(padrão)": "(por defecto)",
+  "Razão (0 fundo – 1 topo)": "Relación (0 fondo – 1 tope)",
+  "Parâmetros da seleção (vazio / padrão = não muda o automático)": "Parámetros de la selección (vacío / por defecto = no cambia lo automático)",
+  "Chapa / Área (aba 2): casca nova pelo esboço ou pelas barras do contorno": "Placa / Área (pestaña 2): cáscara nueva por el croquis o por las barras del contorno",
+  "Face de cima (topo)": "Cara superior (tope)",
+  "Face de baixo (fundo)": "Cara inferior (fondo)",
+  "Razão especificada": "Relación especificada"
  },
  "modelos": {
-  "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combinación {1}: la suma de las reacciones {2} difiere de la suma de las cargas {3} en {4} de la carga (solver interno, tolerancia 1e-6). La solución numérica no cierra el equilibrio: revise las restricciones rígidas, los vínculos y los apoyos."
+  "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combinación {1}: la suma de las reacciones {2} difiere de la suma de las cargas {3} en {4} de la carga (solver interno, tolerancia 1e-6). La solución numérica no cierra el equilibrio: revise las restricciones rígidas, los vínculos y los apoyos.",
+  "Cascas: barras de comprimento nulo ficam como barra (não viram casca): {}": "Cáscaras: las barras de longitud nula quedan como barra (no se convierten en cáscara): {0}"
  }
 }

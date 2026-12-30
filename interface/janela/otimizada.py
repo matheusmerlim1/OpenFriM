@@ -7,9 +7,10 @@ from PySide6.QtWidgets import QMessageBox
 
 def botao_otimizada(j, p, c):
     j.ac_otimizada = c("otimizada", "Análise otimizada", lambda: abrir(j),
-                       "Rodar várias versões do modelo — perfis menores/maiores da mesma família, alturas e cotas da "
-                       "treliça — verificar cada uma pelas normas escolhidas e achar a mais leve abaixo do fator "
-                       "pedido (ex.: 0,8 em todas as normas); relatório comparativo")
+                       "Rodar várias versões do modelo — perfis menores/maiores da mesma família ou de outras "
+                       "famílias, cotas da treliça e do esboço (altura, largura, vãos) — verificar cada uma pelas normas "
+                       "escolhidas e achar a mais leve abaixo do fator pedido (ex.: 0,8 em todas as normas); adotar "
+                       "a escolhida no modelo; relatório comparativo")
     return p.grande(j.ac_otimizada)
 
 

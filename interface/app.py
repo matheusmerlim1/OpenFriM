@@ -181,6 +181,8 @@ class Janela(VersaoModeloMixin, MenusMixin, BarraArquivoMixin, RibbonMixin, Arqu
             depois(2500, self, lambda: self.procurar_atualizacao(manual=False))   # preso à janela
         if not fora_da_tela:
             _atu.renovar_instalador()
+            from interface import integridade_ui
+            integridade_ui.instalar(self)                    # manifesto assinado (só no executável, 2º plano)
         self._aquecer = not fora_da_tela             # catálogo de perfis etc. depois da 1ª pintura (aquecer)
         if not opensees_disponivel():
             self.log("OpenSees.exe não encontrado — o instalador do OpenFriM baixa o OpenSees do site oficial; se já "

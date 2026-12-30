@@ -18,6 +18,7 @@ import math
 import re
 
 from .smath.expressao import No, analisar
+from .idioma import texto as _tr
 
 GREGO = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "lambda": "λ", "chi": "χ", "pi": "π", "phi": "φ",
          "Omega": "Ω", "psi": "ψ", "sigma": "σ", "tau": "τ", "nu": "ν"}
@@ -148,7 +149,8 @@ class DocSmath:
         if titulo:
             self.r.texto(titulo, negrito=True, alinhamento="left")
         for ln in linhas:
-            pares = [f"{c} = {v}" if c else str(v) for c, v in zip(cab, ln) if str(v) != ""]
+            pares = [f"{_tr(c)} = {v}" if c else str(v) for c, v in zip(cab, ln) if str(v) != ""]   # r50: cada
+            # cabeçalho traduzido (a linha inteira "Seção = … Método = …" não tinha tradução e saía em português)
             self.r.texto("   ".join(pares), alinhamento="left", left=18)
 
     # -- dados de entrada
@@ -162,7 +164,8 @@ class DocSmath:
 
     # -- equações
     def eq(self, texto: str, sufixo: str = ""):
-        sufixo = (sufixo or "").strip()
+        sufixo = _tr(sufixo or "").strip()        # r50: traduzido sozinho ("  (mesa compacta)"); junto da fórmula não
+
         pecas = [p.strip() for p in texto.split(" = ")]
         comparacao = ""
         m = _COMPARACAO.search(pecas[-1])

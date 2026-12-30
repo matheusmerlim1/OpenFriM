@@ -27,6 +27,9 @@ def faltam(proj) -> list[str]:
         return []
     if opcoes_do_modelo(proj.sap).get("kl_global") is not True:
         return []
+    from .casca_config import em_cascas
+    if em_cascas(proj.sap):                  # casca-4: o KL sai da flambagem em BARRAS (kl_global, rápida, no F6)
+        return []
     return [c for c in dict.fromkeys(proj.combos_aco()) if (c, "flamb") not in proj.rodadas]
 
 

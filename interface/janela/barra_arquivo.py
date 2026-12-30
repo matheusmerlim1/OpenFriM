@@ -71,6 +71,18 @@ class BarraArquivoMixin:
             self.esb.marco()
             self._atualizar_desfazer()
 
+    def marco_com(self, estado: dict):
+        """Marco com o estado copiado ANTES de um diálogo que grava no OK (copia_rapida de vars(modelo)): Cancelar
+        não deixa passo vazio no desfazer nem apaga o refazer (r49: combinação nova/editada)."""
+        avancar(self)
+        esb = getattr(self, "esb", None)
+        if esb is None or not self.proj:
+            return
+        esb.historico.append(estado)
+        del esb.historico[:-40]
+        esb.refazer.clear()
+        self._atualizar_desfazer()
+
     def _atualizar_desfazer(self):
         ac = getattr(self, "acoes_arquivo", {})
         esb = getattr(self, "esb", None)

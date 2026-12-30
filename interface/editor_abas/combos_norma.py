@@ -244,6 +244,7 @@ class CombosNormaMixin:
         if not g.combos:
             QMessageBox.information(self, "Combinações", chr(10).join(g.avisos) or "Nada a gerar.")
             return []
+        self._marco_desfazer()                                   # r49: Ctrl+Z tira as combinações geradas
         nomes = aplicar_combinacoes(self.m, g, marcar=True)
         self._editou(True)
         linhas = [f"{c.nome}: {escrever_fatores(c.casos)}" + ("  (+1/3)" if c.mais_um_terco else "") +

@@ -157,7 +157,7 @@ def test_relatorio_comparativo_o_que_aumenta_e_diminui(pj, tmp_path):
     d = docx.Document(str(out["word"]))
     corpo = "\n".join(p.text for p in d.paragraphs)
     assert "Comparação com o modelo atual" in corpo and "Conclusão" in corpo and len(d.tables) >= 3
-    assert len(d.inline_shapes) == 2                                 # massa × razão e razão por norma
+    assert len(d.inline_shapes) == 3                         # massa × razão, razão por norma e tensão (29/dez)
     assert "aumenta" in Path(out["smath"]).read_text(encoding="utf-8-sig")
     import openpyxl
     assert "Resultados de cada variante" in openpyxl.load_workbook(out["excel"]).sheetnames

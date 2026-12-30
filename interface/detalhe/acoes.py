@@ -103,9 +103,11 @@ def nova_chamada(ed, folha: str, tipo: str, ponta, texto: str = "", cor: str | N
     def f(e):
         c = {"id": CH.novo_id(e), "folha": str(folha), "tipo": tipo, "ponta": [float(ponta[0]), float(ponta[1])],
              "pos": [float(ponta[0]) + (16.0 if tipo == "detalhe" else 12.0), float(ponta[1]) + 12.0]}
-        r = F.moldura(ed.des.folhas[ed.k].formato, ed.des.folhas[ed.k].modelo) if ed.des else None
-        if r is not None and c["pos"][1] > r.y2 - 8.0:                 # o símbolo não sai da moldura
-            c["pos"][1] = float(ponta[1]) - 12.0
+        if ed.des:                                     # o símbolo não sai da moldura nem cai sobre outra coisa
+            from nucleo.detalhe import ocupacao as OC
+            ev = [x.ret for x in OC.elementos(ed.des, ed.k) if x.tipo in ("balao", "titulo", "nota", "tabela",
+                                                                          "chamada", "campo")]
+            c["pos"] = CH.dentro(ed.des.folhas[ed.k], c, ev)
         if tipo == "detalhe":
             c["numero"] = CH.proxima_letra(e)
             CH.ligar(c, vista)
@@ -132,8 +134,7 @@ def notas_gerais(ed, folha: str):
     fo = next((f for f in ed.des.folhas if f.id == str(folha)), ed.des.folhas[ed.k])
     if any(n.get("gerais") for n in fo.notas):
         return
-    t = AN.texto_padrao()
-    pos = AN.lugar_gerais(fo, t)
+    pos, t = AN.colocar_gerais(fo, AN.texto_padrao())    # lugar livre; sem lugar, linhas quebradas
     ed.editar(I.t("Notas gerais"), lambda e: e["notas"].append(
         {"id": _id_nota(e), "folha": str(folha), "pos": [float(pos[0]), float(pos[1])], "texto": t, "gerais": True}))
 
@@ -280,12 +281,22 @@ def mostrar_ocultos(ed):
     ed.editar(I.t("Mostrar ocultos"), f)
 
 
-def automatico(ed):
-    """Gerar automático: volta a folha ao automático (posições, escalas, cotas e balões), mantendo o carimbo, as
-    notas e os balões colocados pelo usuário."""
-    def f(e):
-        e["vistas"], e["cotas"], e["baloes"] = {}, {}, {}
-    ed.editar(I.t("Gerar automático"), f)
+def automatico(ed, escolha: dict | None = None):
+    """Gerar automático: abre a escolha (folhas, vistas de plano, detalhes, notas gerais, formato/escala — nucleo/
+    detalhe/automatico; lembra a última) e volta o detalhamento ao automático com ela (posições, escalas, cotas e
+    balões), mantendo o carimbo, as notas e os balões colocados pelo usuário. Um só desfazer."""
+    from interface.detalhe import dialogos as DG
+    from nucleo.detalhe import automatico as AU
+    esc = escolha if escolha is not None else DG.escolha_automatico(ed, AU.escolha_salva())
+    if esc is None:
+        return
+    esc = AU.normalizar(esc)
+    AU.guardar(esc)
+    ed.pilha.beginMacro(I.t("Gerar automático"))
+    ed.editar(I.t("Gerar automático"), lambda e: AU.aplicar(e, esc))
+    if esc["notas"] and ed.des is not None:
+        ed.editar(I.t("Notas gerais"), lambda e: AU.notas(ed.des, e))
+    ed.pilha.endMacro()
 
 
 # ---- avisos da cena -----------------------------------------------------------------------------------------

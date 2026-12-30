@@ -14,6 +14,7 @@ fica à direita do rótulo (rótulo com ":") ou embaixo dele, na mesma célula."
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
@@ -62,7 +63,9 @@ def e_padrao(mod) -> bool:
 
 
 def normalizar(mod: dict) -> dict:
-    out = {"v": VERSAO, "nome": str(mod.get("nome") or "Modelo"), "formato": mod.get("formato") or F.PADRAO}
+    fmt = mod.get("formato")
+    out = {"v": VERSAO, "nome": str(mod.get("nome") or "Modelo"), "formato": fmt if isinstance(fmt, str) and fmt
+           else F.PADRAO}
     if mod.get("padrao"):
         out["padrao"] = True
         return out
@@ -97,11 +100,35 @@ def salvar(mod: dict, arquivo) -> Path:
     return p
 
 
+MAX_JSON = 20 << 20                    # bytes: um modelo de folha real tem poucos kB
+
+
+def _finitos(x) -> bool:
+    if isinstance(x, float):
+        return math.isfinite(x)
+    if isinstance(x, dict):
+        return all(_finitos(v) for v in x.values())
+    if isinstance(x, list):
+        return all(_finitos(v) for v in x)
+    return True
+
+
 def abrir(arquivo) -> dict:
-    d = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+    """Arquivo escolhido pelo usuário (segurança, tempo-64): grande demais, com tipo errado (lista no lugar de
+    dicionário…) ou número nan/inf → ValueError com mensagem clara; nada chega ao detalhamento nem ao .$2k."""
+    p = Path(arquivo)
+    if p.stat().st_size > MAX_JSON:
+        raise ValueError(I.t("arquivo grande demais para um modelo de folha"))
+    d = json.loads(p.read_text(encoding="utf-8"))
     if not isinstance(d, dict) or "openfrim_modelo_folha" not in d:
         raise ValueError(I.t("não é um modelo de folha do OpenFriM"))
-    return normalizar(d)
+    try:
+        out = normalizar(d)
+    except (TypeError, AttributeError, KeyError, IndexError) as e:
+        raise ValueError(I.t("modelo de folha corrompido (dado com tipo errado)")) from e
+    if not _finitos(out):
+        raise ValueError(I.t("modelo de folha com número não finito (nan/inf)"))
+    return out
 
 
 # ---- DXF (formato de folha do SOLIDWORKS ou de outro CAD) -----------------------------------------------------------

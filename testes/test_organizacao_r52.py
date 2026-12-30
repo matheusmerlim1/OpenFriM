@@ -90,13 +90,14 @@ def test_chumbador_mesmo_desenho():
         assert ES.diametro(v) == velho.diametro(v)
 
 
-def _metodos_movidos(caminho: str, classe_antes: str, nova) -> tuple[set, set]:
-    """Os métodos da classe nova são o mesmo texto da classe de antes e nada da classe de antes sumiu."""
+def _metodos_movidos(caminho: str, classe_antes: str, nova, mudados=frozenset()) -> tuple[set, set]:
+    """Os métodos da classe nova são o mesmo texto da classe de antes e nada da classe de antes sumiu (`mudados`:
+    os que uma rodada posterior mudou de propósito)."""
     txt = _antes(caminho)
     proprios = [n for n, v in vars(nova).items() if inspect.isfunction(v)]
     assert proprios
     for nome in proprios:
-        assert _fonte(getattr(nova, nome)) in txt, nome
+        assert nome in mudados or _fonte(getattr(nova, nome)) in txt, nome
     return set(proprios), _nomes_def(txt, classe_antes)
 
 
@@ -160,12 +161,17 @@ def test_acoes_grupos_canto_mesmo_texto_e_mesma_resolucao():
 # ---------------------------------------------------------------- otimizada_ui (365) → + otimizada_execucao
 def test_otimizada_execucao_mesmo_texto_e_mesma_resolucao():
     from interface import otimizada_execucao as OE, otimizada_ui as OU
-    movidos, antes = _metodos_movidos("interface/otimizada_ui.py", "DialogoOtimizada", OE.ExecucaoOtimizadaMixin)
+    # otimizada r1 (29/dez): rodar/_mostrar/gerar_relatorio levam a ordem da faixa aos gráficos e ao relatório;
+    # aplicar foi para interface/otimizada_adotar (AdotarMixin, botão "Adotar V3 no modelo…")
+    r1 = {"rodar", "_mostrar", "gerar_relatorio"}
+    movidos, antes = _metodos_movidos("interface/otimizada_ui.py", "DialogoOtimizada", OE.ExecucaoOtimizadaMixin, r1)
     assert movidos == {"rodar", "cancelar", "_progresso", "_variante", "_terminou", "_falhou", "_fim_thread",
-                       "_mostrar", "aplicar", "gerar_relatorio"}
+                       "_mostrar", "gerar_relatorio"}
     for nome in antes:
         assert hasattr(OU.DialogoOtimizada, nome), nome
     for nome in movidos:                               # o QDialog não passa à frente do mixin
         assert getattr(OU.DialogoOtimizada, nome) is getattr(OE.ExecucaoOtimizadaMixin, nome), nome
+    from interface.otimizada_adotar import AdotarMixin
+    assert OU.DialogoOtimizada.aplicar is AdotarMixin.aplicar
     assert OU._foto is OE._foto and _fonte(OE._foto) in _antes("interface/otimizada_ui.py")
     assert OU.DialogoOtimizada.closeEvent.__qualname__ == "DialogoOtimizada.closeEvent"

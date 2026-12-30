@@ -394,7 +394,15 @@
   "Norma usada em 'Verificar' (F6) para todas as barras": "Norma usada en 'Verificar' (F6) para todas las barras",
   "Norma de aço": "Norma de acero",
   "Método de análise (registro)": "Método de análisis (registro)",
-  "ex.: C5; C6  (combinações com vento/onda de projeto)": "ej.: C5; C6  (combinaciones de carga con viento/ola de proyecto)"
+  "ex.: C5; C6  (combinações com vento/onda de projeto)": "ej.: C5; C6  (combinaciones de carga con viento/ola de proyecto)",
+  "cores no perfil 3D": "colores en el perfil 3D",
+  "12 elementos": "12 elementos",
+  "σ von Mises": "σ von Mises",
+  "t = 8 mm": "t = 8 mm",
+  "M3": "M3",
+  " — sem valores desta vista no modelo em cascas": " — sin valores de esta vista en el modelo de cáscaras"
  },
- "modelos": {}
+ "modelos": {
+  "{} — {} — {}; máxima ": "{0} — {1} — {2}; máxima "
+ }
 }

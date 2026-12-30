@@ -91,6 +91,9 @@ def resumo(d: dict) -> str:
     linhas = [f"Malha de análise: {d['n_nos']} nós"]
     if d["n_cascas"]:
         linhas.append(f"Cascas: {d['n_cascas']} elementos, {d['n_nos_casca']} nós")
+        nt = int(sum(1 for q in d["quads"] if len(set(map(int, q))) == 3))
+        if nt:                                          # casca-4: forma do elemento (nucleo.casca_forma)
+            linhas.append(f"Forma: {d['n_cascas'] - nt} quadriláteros, {nt} triângulos")
         linhas.append(f"Razão de aspecto máx. {float(d['ar'].max()):.2f}; jacobiano mín. {float(d['jac'].min()):.2f}")
         if d["ruins"]:
             linhas.append(f"{d['ruins']} elemento(s) ruim(ns) (em vermelho)")

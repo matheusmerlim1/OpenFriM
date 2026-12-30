@@ -298,6 +298,9 @@ def autobalao(ed, vid: str) -> int:
     its = [(it.numero, it.chave, it.barras) for it in ed.des.lista.itens]
     ja = {(b.get("vista"), b.get("barra")) for b in ed.estado["baloes_usuario"]}
     novos = [b for b in B.automaticos(its, loc, hw, hh) if (vid, b["barra"]) not in ja]
+    from nucleo.detalhe import ocupacao as OC
+    fo = next(fo for fo in ed.des.folhas if v in fo.vistas)
+    novos = OC.baloes_livres(fo, v, novos)                 # dentro da folha, fora das outras vistas e tabelas
 
     def f(e):
         k = 1 + max([int(b.get("id", 0)) for b in e["baloes_usuario"]] + [0])

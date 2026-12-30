@@ -11,7 +11,26 @@ from .solver import resolver_1a_ordem, resolver_2a_ordem
 
 def executar(proj, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
     """Roda o motor na malha: (passos, log, avisos). Malha leve: 1ª ordem do interno direto nos arrays de
-    cargas; outro motor/análise monta o Modelo completo."""
+    cargas; outro motor/análise monta o Modelo completo. Tempo r66 (achado do casca-4): falta de memória fora do
+    SuperLU (montagem da rigidez das cascas, vetores do numpy — _ArrayMemoryError "Unable to allocate …") vira
+    SemMemoria, com o mesmo texto claro da fatoração."""
+    from .superlu_dono import SemMemoria
+    try:
+        return _executar(proj, mod, combo, analise, motor)
+    except SemMemoria:
+        raise
+    except MemoryError as e:
+        raise SemMemoria(_gdl(mod)) from e
+
+
+def _gdl(mod) -> int:
+    """Nº de equações da malha (6 por nó; malha leve: os nós do molde)."""
+    if isinstance(mod, MalhaLeve):
+        mod = mod.molde["modelo"]
+    return 6 * len(getattr(mod, "nos", None) or ())
+
+
+def _executar(proj, mod: Modelo, combo: str, analise: str, motor: str) -> tuple[list, str, list]:
     avisos = []
     log = ""
     if isinstance(mod, MalhaLeve):

@@ -51,7 +51,7 @@ def test_eixos_bolhas_niveis_e_cadeia():
     ch = sorted(c["texto"] for c in sup.cotas if c["tipo"] == "h")
     assert ch == ["3000", "4000", "7000"]                                   # vãos + total
     pr = PR.prims_cota(tipos["gx"], *sup.meia, sup.escala, sup.cx, sup.cy)
-    assert len([p for p in pr if p[0] == "c"]) == 3 and any(p[0] == "ls" for p in pr)   # bolhas + traço-ponto
+    assert len([p for p in pr if p[0] == "c"]) == 3 and any(p[0] == "le" for p in pr)   # bolhas + traço-ponto
     lat = next(v for v in fo.vistas if v.id == "g:lateral")
     nv = [(c["texto"], c["nome"]) for c in lat.cotas if c["tipo"] == "el"]
     assert nv == [("±0,00", "BASE DOS PILARES"), ("+3,00", "TOPO DO PILAR")]
@@ -81,7 +81,7 @@ def test_cumeeira_parciais_e_rotulos():
     assert hs == [] or all(" × " in c["texto"] or c["texto"].isdigit() for c in hs)
     vg.eixos = np.array([[[0.0, 0], [100.0, 0]], [[100.0, 0], [1100.0, 0]], [[1100.0, 0], [2100.0, 0]]])
     vg.largura = 2100.0
-    assert [c["texto"] for c in EX.parciais(m, vg, "g:p", 6.0)] == ["100", "2 × 1000"]
+    assert [c["texto"] for c in EX.parciais(m, vg, "g:p", 6.0)] == ["100", "2 × 1000 = 2000"]   # 29/dez: fecha
 
 
 def test_quantidades_cores_e_dxf(tmp_path):

@@ -27,7 +27,9 @@ def _rotulo(w) -> str:
 
 
 CONTEXTOS = (("interface.sapata", "sapata"), ("interface.janela.sapata", "sapata"),
-             ("interface.cargas_pre", "cargas_pre"), ("interface.concreto", "concreto"))
+             ("interface.cargas_pre", "cargas_pre"), ("interface.concreto", "concreto"),
+             ("interface.casca_config_ui", "casca"), ("interface.casca_controle_ui", "casca"),
+             ("interface.casca_inteligente_ui", "casca"))
 
 
 def contexto(w) -> str | None:
@@ -49,8 +51,10 @@ def _dica_no_contexto(rot: str, ctx: str | None):
     if ctx is not None:
         from interface.dicas_campos_cargas_pre import DICAS_CARGAS_PRE
         from interface.dicas_campos_concreto import DICAS_CONCRETO
+        from interface.dicas_campos_casca import DICAS_CASCA
         from interface.dicas_campos_sapata import DICAS_SAPATA
-        d = {"sapata": DICAS_SAPATA, "cargas_pre": DICAS_CARGAS_PRE, "concreto": DICAS_CONCRETO}[ctx]
+        d = {"sapata": DICAS_SAPATA, "cargas_pre": DICAS_CARGAS_PRE, "concreto": DICAS_CONCRETO,
+             "casca": DICAS_CASCA}[ctx]
         r = " ".join(str(rot or "").replace("&", "").split()).rstrip(":").strip()
         if r in d:
             return d[r]

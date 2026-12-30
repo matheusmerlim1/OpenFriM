@@ -64,6 +64,10 @@ def _k_todas(cb: dict) -> None:
     de um por vez: areas_pilha/casca_formulacao.giro_pilha): os mesmos números."""
     from .areas_lote import k_cascas_modelo
     geo = cb["_geo"]
+    guard = _guardadas(geo)
+    for f in cb:                     # casca-4: a K da barra é da MALHA — a mesma em todas as combinações
+        if f != "_geo" and "_K" not in cb[f] and f in guard and len(guard[f]) == len(cb[f]["el"]):
+            cb[f]["_K"] = guard[f]
     falta = [f for f in cb if f != "_geo" and "_K" not in cb[f]]
     while falta:
         lote, n = [], 0
@@ -75,17 +79,26 @@ def _k_todas(cb: dict) -> None:
         o = 0
         for f in lote:
             m = len(cb[f]["el"])
-            cb[f]["_K"] = np.array(K[o:o + m])
+            cb[f]["_K"] = guard[f] = np.array(K[o:o + m])
             o += m
         del K
 
 
+def _guardadas(geo) -> dict:
+    """{barra: K_e (m, 24, 24)} guardadas NA MALHA (geo), compartilhadas pelos mapas de todas as combinações que
+    usam a mesma malha. Casca-4: cada combinação guardava a sua cópia — no modelo de 28 tubos em cascas (35 mil
+    cascas) eram +164 MB por combinação na verificação de norma e a 4ª combinação passava de 1,8 GB (MemoryError
+    no galpão em cascas). Malha nova = objeto novo = guardado novo."""
+    return geo.__dict__.setdefault("_k_esforcos", {})
+
+
 def _forcas(dados: dict, geo, desloc) -> np.ndarray:
-    """(m, 4, 6) forças nodais dos elementos no SAP2000 (N, N·mm): K_e·u_e (K_e guardada no primeiro uso)."""
+    """(m, 4, 6) forças nodais dos elementos no SAP2000 (N, N·mm): K_e·u_e (K_e guardada por _k_todas; sem ela —
+    faltou memória para guardar todas — calculada na hora, só desta barra, e descartada)."""
     K = dados.get("_K")
     if K is None:
         from .areas_lote import k_cascas_modelo
-        K = dados["_K"] = np.array(k_cascas_modelo(geo, [geo.cascas[i] for i in dados["el"]]))
+        K = k_cascas_modelo(geo, [geo.cascas[i] for i in dados["el"]])
     u = np.asarray(desloc, float)[dados["nos"] - 1].reshape(len(dados["el"]), 24)
     fe = np.einsum("mij,mj->mi", K, u).reshape(-1, 4, 2, 3)
     return (fe @ SAP_PARA_MASTAN).reshape(-1, 4, 6)                      # f_sap = Mᵀ·f_malha (linha: f·M)
@@ -147,9 +160,19 @@ def colunas(msap, mapa, res, base) -> tuple[dict, dict]:
     from .sap.geometria import centro_cisalhamento_u
     from .sap.modelo_sap import gira_180
     cb = mapa[CHAVE]
-    _k_todas(cb)
+    try:
+        _k_todas(cb)
+    except MemoryError:    # casca-4: a LU da 1ª ordem ainda ocupa a memória (galpão em cascas no teto) — as que não
+        pass               # couberam saem barra a barra em _forcas, sem guardar: os mesmos números, nunca MemoryError
+    pedacos = mapa.get("casca_partes") or {}      # casca-5: barra partida em pedaços de barra e de casca
     resto = copy.copy(msap)
-    resto.barras = {f: b for f, b in msap.barras.items() if f in mapa["barras"]}
+    resto.resto_casca = True                       # a conta de sempre (saida_sap não volta para cá)
+    if pedacos:                                    # os nós novos (pontas dos pedaços) só existem na cópia
+        resto.juntas = dict(msap.juntas)
+        resto.juntas.update({d[k]: d["x" + k] for v in pedacos.values() for *_, d in v if d for k in ("i", "j")})
+    resto.barras = {f: b for f, b in msap.barras.items() if f in mapa["barras"] and f not in pedacos}
+    resto.barras.update({s: d for f, v in pedacos.items() if f in msap.barras for s, _, _, t, d in v
+                         if t == "barra" and s in mapa["barras"]})
     partes = {}
     if resto.barras:
         e0, c0 = base(resto, mapa, res)
@@ -157,13 +180,27 @@ def colunas(msap, mapa, res, base) -> tuple[dict, dict]:
         for f in resto.barras:
             s = fr == f
             partes[f] = (np.asarray(e0["x"], float)[s], np.column_stack([np.asarray(c0[k])[s] for k in COLS]))
+
+    def casca(f, g, Lp=None):                      # esforços integrados do pedaço g (barra original f)
+        x, loc = integrar(cb[g], cb["_geo"], res.desloc)
+        if Lp is not None:                         # casca-5: estações da principal estendida além da junta: fora
+            ok = (x >= -1e-6) & (x <= Lp + 1e-6)
+            x, loc = x[ok], loc[ok]
+        if gira_180(msap, f):                      # U: eixos 2 e 3 do SAP2000 = −2 e −3 e T no centro de
+            loc[:, [1, 2, 4, 5]] *= -1.0           # cisalhamento, como as barras (saida_sap.esforcos_colunas)
+            loc[:, 3] += centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) * loc[:, 1]
+        return x, loc / np.array([1e3, 1e3, 1e3, 1e6, 1e6, 1e6])
     for f in msap.barras:
-        if f in cb and f not in partes:
-            x, loc = integrar(cb[f], cb["_geo"], res.desloc)
-            if gira_180(msap, f):                  # U: eixos 2 e 3 do SAP2000 = −2 e −3 e T no centro de
-                loc[:, [1, 2, 4, 5]] *= -1.0       # cisalhamento, como as barras (saida_sap.esforcos_colunas)
-                loc[:, 3] += centro_cisalhamento_u(msap.secoes[msap.barras[f]["secao"]]) * loc[:, 1]
-            partes[f] = (x, loc / np.array([1e3, 1e3, 1e3, 1e6, 1e6, 1e6]))
+        if f in pedacos:
+            ps = [(casca(f, s, b - a) if t == "casca" else partes.get(s), a) for s, a, b, t, _ in pedacos[f]
+                  if (t == "casca" and s in cb) or (t == "barra" and s in partes)]
+            if ps:
+                partes[f] = (np.concatenate([p[0] + a for p, a in ps]), np.concatenate([p[1] for p, _ in ps]))
+        elif f in cb and f not in partes:
+            b = msap.barras[f]
+            partes[f] = casca(f, f, float(np.linalg.norm(msap.juntas[b["j"]] - msap.juntas[b["i"]])))
+    fs = [f for f in msap.barras if f in partes]
+    partes = {f: partes[f] for f in fs}
     fs = sorted(partes)
     est = {"frame": [f for f in fs for _ in partes[f][0]], "x": [float(v) for f in fs for v in partes[f][0]]}
     tudo = np.concatenate([partes[f][1] for f in fs]) if fs else np.zeros((0, 6))

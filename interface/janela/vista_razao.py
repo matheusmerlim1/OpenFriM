@@ -40,6 +40,9 @@ def _memo(j, nome, objs, vals, fazer):
 def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -> tuple[str, bool]:
     """Desenha a razão da norma; devolve (cabeçalho, se os perfis 3D foram desenhados)."""
     aisc = j.aisc
+    so_eixos = not len(g["elementos"]) and len(elem_s)  # r49: modelo em CASCAS — a malha não tem elemento de barra
+    if so_eixos:                                        # ("vista indisponível: … 'cor' … shape (0, 3)"): a razão
+        pts, g = pts_s, {"barra": np.asarray(fs), "elementos": np.asarray(elem_s)}   # vai nos eixos das barras
 
     def cores():
         r = np.array([aisc.get(f, {}).get("razao", 0.0) for f in g["barra"]])
@@ -63,7 +66,7 @@ def desenhar_razao(j, pl, combo, pts, g, pts_s, elem_s, fs, tam, rot_p, rot_t) -
             dg.point_data["cor"] = rgb_d.copy()
             pl.add_mesh(dg, scalars="cor", rgb=True, opacity=0.9, pickable=False, name="diagrama")
     else:
-        if j.ck_perfis_res.isChecked():
+        if j.ck_perfis_res.isChecked() and not so_eixos:
             solidos = j.solidos_deformados(combo, pts, raz_e)
         if solidos is not None:                         # linhas finas só para o clique; o sólido mostra a razão
             pl.add_mesh(malha, color="#455a64", line_width=1, opacity=0.25, pickable=True)

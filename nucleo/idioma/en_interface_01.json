@@ -394,7 +394,15 @@
   "Norma usada em 'Verificar' (F6) para todas as barras": "Code used in 'Check' (F6) for all members",
   "Norma de aço": "Steel code",
   "Método de análise (registro)": "Analysis method (record)",
-  "ex.: C5; C6  (combinações com vento/onda de projeto)": "e.g.: C5; C6  (load combinations with design wind/wave)"
+  "ex.: C5; C6  (combinações com vento/onda de projeto)": "e.g.: C5; C6  (load combinations with design wind/wave)",
+  "cores no perfil 3D": "colors on the 3D section",
+  "12 elementos": "12 elements",
+  "σ von Mises": "σ von Mises",
+  "t = 8 mm": "t = 8 mm",
+  "M3": "M3",
+  " — sem valores desta vista no modelo em cascas": " — no values for this view in the shell model"
  },
- "modelos": {}
+ "modelos": {
+  "{} — {} — {}; máxima ": "{0} — {1} — {2}; maximum "
+ }
 }

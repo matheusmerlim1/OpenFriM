@@ -9,6 +9,7 @@ import numpy as np
 
 COR_CASCA, COR_RUIM, COR_BARRA, COR_JUNTA = "#37474f", "#d32f2f", "#1565c0", "#000000"
 COR_BEAM = "#8e24aa"                     # malha das barras (beam) em CASCAS: roxo, pelo eixo
+COR_CONTROLE = "#ef6c00"                 # controle de malha (casca-4): laranja
 
 
 def ligado(j) -> bool:
@@ -22,8 +23,14 @@ def dados(j):
         return None
     from nucleo import casca_malha as CM
     combo = j.cb_combo.currentText() if j.cb_combo.currentText() in j.proj.combos else j.proj.combos[0]
+    from nucleo.casca_conversao import MalhaNaoCabe
     try:
         return CM.dados(j.proj, combo)
+    except MalhaNaoCabe as e:           # casca-4: malha grande demais — dizer no log (1 vez), não sumir calado
+        if getattr(j, "_ver_malha_aviso", None) != str(e):
+            j._ver_malha_aviso = str(e)
+            j.log(str(e))
+        return None
     except Exception:  # noqa: BLE001 — modelo incompleto: a vista continua; o log diz
         from nucleo import registro_erros as R
         R.anotar("ver malha")
@@ -75,11 +82,38 @@ def desenhar(j, pl) -> str | None:
                 pl.add_mesh(pv.PolyData(Pb[np.asarray(idx, int)]), color=cor, point_size=tam,
                             render_points_as_spheres=True, pickable=False, name=nome)
     txt = CM.resumo(d)
+    n = _controles(j, pl)
+    if n:
+        txt += f"\nControles de malha: {n} (em laranja)"
     # um bloco só no canto de baixo à direita (12/27 casca-2): em cima à direita ficam a legenda dos perfis e os
     # botões da câmera, que cobriam a 2ª linha; vtkCornerAnnotation alinha as linhas sem sobrepor
     pl.add_text(txt, position="lower_right", font_size=max(8, j._fonte() - 4), color=_cor_texto(j),
                 name="ver_malha_legenda")
     return txt
+
+
+def _controles(j, pl) -> int:
+    """Casca-4: regiões do controle de malha (nucleo.casca_controle) — nós e eixos/furos em laranja e o alcance
+    (onde a malha afina) translúcido."""
+    import pyvista as pv
+    from nucleo import casca_config as CC
+    from nucleo.casca_controle import regioes
+    m = j.proj.sap
+    rs = regioes(m, CC.geral(m)["malha"])
+    for k, r in enumerate(rs):
+        P, S = np.asarray(r["pontos"], float), np.asarray(r["segmentos"], float)
+        if len(P):
+            pl.add_mesh(pv.PolyData(P), color=COR_CONTROLE, point_size=12, render_points_as_spheres=True,
+                        pickable=False, name=f"ver_malha_ctrl_nos_{k}")
+            for i, p in enumerate(P[:40]):                     # alcance: até 40 esferas (vista leve)
+                pl.add_mesh(pv.Sphere(radius=max(r["alcance"], r["tam"]), center=p), color=COR_CONTROLE,
+                            opacity=0.12, pickable=False, name=f"ver_malha_ctrl_alc_{k}_{i}")
+        if len(S):
+            pts = S.reshape(-1, 3)
+            linhas = np.hstack([np.full((len(S), 1), 2), np.arange(len(pts)).reshape(-1, 2)]).ravel()
+            pl.add_mesh(pv.PolyData(pts, lines=linhas), color=COR_CONTROLE, line_width=5, pickable=False,
+                        name=f"ver_malha_ctrl_seg_{k}")
+    return len(rs)
 
 
 def _cor_texto(j) -> str:

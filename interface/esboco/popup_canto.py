@@ -4,7 +4,7 @@ da meia-esquadria, folga de solda específica do canto, ligação rotulada na an
 junto da bolinha clicada."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QSize, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QSpinBox, QToolButton, QVBoxLayout)
@@ -13,24 +13,43 @@ from nucleo import cantos as K
 
 
 def icone_canto(tipo: str, lado: int = 26) -> QIcon:
-    """Ícone de canto em L visto de cima: duas barras (azul e cinza) e a linha de corte entre elas."""
+    """Ícone de canto em L visto de cima, com o corte de cada tipo em laranja (30/dez: os três eram quase iguais).
+    Meia-esquadria: as duas peças iguais (cinza) e o corte a 45° com o arco do ângulo. Topo 1: a horizontal (azul
+    escuro) passa por cima até o fim e a vertical (cinza) para embaixo dela. Topo 2: a vertical (azul escuro) passa e
+    a horizontal (cinza) encosta na face dela."""
     px = QPixmap(lado, lado)
     px.fill(Qt.transparent)
     p = QPainter(px)
     p.setRenderHint(QPainter.Antialiasing)
     s = lado / 26.0
     P = lambda *xy: QPolygonF([QPointF(x * s, y * s) for x, y in zip(xy[::2], xy[1::2])])  # noqa: E731
-    azul, cinza = QColor("#64b5f6"), QColor("#b0bec5")
+    passa, para, cinza = QColor("#1565c0"), QColor("#b0bec5"), QColor("#cfd8dc")
+    laranja = QColor("#ef6c00")
     if tipo == "esquadria":          # duas peças cortadas a 45°
-        h, v = P(2, 3, 23, 3, 17, 9, 2, 9), P(23, 3, 23, 24, 17, 24, 17, 9)
+        pecas = ((P(1, 2, 24, 2, 16, 10, 1, 10), cinza), (P(24, 2, 24, 25, 16, 25, 16, 10), cinza))
+        corte = ((16, 10), (24, 2))
     elif tipo == "topo1":            # a horizontal passa até o fim; a vertical apoia embaixo dela
-        h, v = P(2, 3, 23, 3, 23, 9, 2, 9), P(17, 9, 23, 9, 23, 24, 17, 24)
+        pecas = ((P(16, 10, 24, 10, 24, 25, 16, 25), para), (P(1, 2, 24, 2, 24, 10, 1, 10), passa))
+        corte = ((16, 10), (24, 10))
     else:                            # topo2: a vertical passa; a horizontal para na face dela
-        h, v = P(2, 3, 17, 3, 17, 9, 2, 9), P(17, 3, 23, 3, 23, 24, 17, 24)
+        pecas = ((P(1, 2, 16, 2, 16, 10, 1, 10), para), (P(16, 2, 24, 2, 24, 25, 16, 25), passa))
+        corte = ((16, 2), (16, 10))
     p.setPen(QPen(QColor("#37474f"), 1))
-    for pol, cor in ((h, azul), (v, cinza)):
+    for pol, cor in pecas:
         p.setBrush(cor)
         p.drawPolygon(pol)
+    q = QPen(laranja, 2.6 * s)
+    q.setCapStyle(Qt.RoundCap)
+    p.setPen(q)
+    (x0, y0), (x1, y1) = corte
+    p.drawLine(QPointF(x0 * s, y0 * s), QPointF(x1 * s, y1 * s))
+    if tipo == "esquadria":          # o ângulo do corte no canto vazio
+        f = p.font()
+        f.setPixelSize(max(6, int(9 * s)))
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(laranja)
+        p.drawText(QRectF(0, 12 * s, 15 * s, 12 * s), Qt.AlignCenter, "45°")
     p.end()
     return QIcon(px)
 

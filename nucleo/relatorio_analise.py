@@ -83,6 +83,12 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
         if len(t) and t.max() > 0:
             e = int(np.argmax(t))
             out["tensoes"][tipo] = {"valor": float(t[e]), "barra": int(g["barra"][e])}
+    if not out["tensoes"] and esf:                            # casca-4: em CASCAS as barras viraram cascas (sem
+        out["tensoes"] = _normal_por_esforcos(proj, esf)       # tensão por elemento) — pelos esforços integrados
+    from .casca_ligacoes_res import tensoes as _ligacoes      # casca-5: von Mises nas ligações em casca
+    lig = _ligacoes(proj, rod, passo)
+    if lig:
+        out["ligacoes"] = lig
     crit = out["tensoes"].get("normal")
     if crit:                                                  # barra mais solicitada: pior estação pela tensão normal
         f = crit["barra"]
@@ -97,6 +103,27 @@ def resumo_rodada(proj: Projeto, rod, passo: int = -1) -> dict:
         out["critica"] = {"barra": f, "secao": sec, "estacao": r["Station"], "P": r["P"], "M2": r["M2"],
                           "M3": r["M3"], "A": A, "S33": S33, "S22": S22, "fy": _fy(proj, sec), "sigma": sig(r)}
     return out
+
+
+def _normal_por_esforcos(proj: Projeto, esf) -> dict:
+    """{"normal": {"valor", "barra"}} = maior |P|/A + |M3|/S33 + |M2|/S22 das linhas de esforços (MPa) — a mesma
+    conta da barra crítica; usada quando a rodada não tem tensão por elemento de barra (modelo em cascas)."""
+    from .resumo_colunas import Colunas
+    linhas = (esf.linha(i) for i in range(len(esf))) if isinstance(esf, Colunas) else esf
+    props, melhor = {}, (0.0, None)
+    for r in linhas:
+        f = r["Frame"]
+        b = proj.sap.barras.get(f)
+        if b is None:
+            continue
+        if b["secao"] not in props:
+            props[b["secao"]] = _props_tensao(proj.sap.secoes[b["secao"]])[:3]
+        A, S33, S22 = props[b["secao"]]
+        s = (abs(r["P"]) * 1e3 / A if A else 0) + (abs(r["M3"]) * 1e6 / S33 if S33 else 0) + \
+            (abs(r["M2"]) * 1e6 / S22 if S22 else 0)
+        if s > melhor[0]:
+            melhor = (float(s), f)
+    return {"normal": {"valor": melhor[0], "barra": melhor[1]}} if melhor[1] is not None else {}
 
 
 def resumos(proj: Projeto, combos: list[str] | None = None, analise: str | None = None) -> list[dict]:
@@ -151,6 +178,8 @@ def gerar_word(proj: Projeto, saida, res: list[dict], imagens: list[tuple[str, s
                 rr = r["reacoes"]
                 d.add_paragraph(f"{r['combo']}: soma das reações F1 = {br(rr['F1'])} kN, F2 = {br(rr['F2'])} kN, "
                                 f"F3 = {br(rr['F3'])} kN.")
+        from .casca_ligacoes_res import word as _ligacoes_word
+        _ligacoes_word(d, res, _tabela, br)                   # casca-5: quadro "Ligações (cascas)"
         _cintas_word(proj, d)
         _chumbadores_word(proj, d)
 

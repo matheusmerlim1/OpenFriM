@@ -8,10 +8,10 @@ import time
 import numpy as np
 import pytest
 import scipy.sparse as sp
-from scipy.sparse.linalg import splu
 
 from nucleo import solver_lote as SL
 from nucleo import solver_rapido as SR
+from nucleo import superlu_dono as SD
 from nucleo.projeto import Projeto
 from testes import modelos_grandes as MG
 
@@ -25,9 +25,11 @@ def _rodar(tmp_path, nome, sap):
 
 
 def _antiga(A, fator=None, **_):                 # fator: o da flambagem em série (r27) — a antiga refatora
-    # (**_: refazer/produto da cópia não guardada, r51 — a antiga guarda a própria A)
+    # (**_: refazer/produto da cópia não guardada, r51 — a antiga guarda a própria A). Tempo r65: o splu padrão
+    # pela thread dona (nucleo/superlu_dono, os mesmos números): direto, nas threads do rodar_varias, a memória
+    # das fatorações não voltava (~300 MB a mais na sessão inteira do pytest)
     try:
-        lu = splu(A)
+        lu = SD.splu(A)
     except RuntimeError as e:
         raise np.linalg.LinAlgError(str(e)) from None
     return lu.solve

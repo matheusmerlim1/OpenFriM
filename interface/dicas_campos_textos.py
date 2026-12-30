@@ -212,11 +212,17 @@ for _k, _v in DICAS_FERRAMENTAS.items():                   # Mão francesa, Plat
     DICAS.setdefault(_k, _v)
 for _k, _v in DICAS_LINGAS.items():                        # campos da linga (22/dez)
     DICAS.setdefault(_k, _v)
+from interface.dicas_campos_casca import GERAIS as _CASCA  # noqa: E402 — Configurar cascas… (casca-4, 29/dez)
+for _k, _v in _CASCA.items():
+    DICAS.setdefault(_k, _v)
 for _k, _v in DICAS_CONCRETO.items():                      # concreto: pilar, viga, laje, material (22/dez)
     DICAS.setdefault(_k, _v)
 for _k, _v in DICAS_SAPATA.items():                        # campos da sapata (22/dez)
     DICAS.setdefault(_k, _v)
 for _k, _v in DICAS_OTIMIZADA.items():                    # Análise otimizada (22/dez)
+    DICAS.setdefault(_k, _v)
+from interface.dicas_campos_base import DICAS_BASE  # noqa: E402 — placa de base do chumbador (29/dez)
+for _k, _v in DICAS_BASE.items():
     DICAS.setdefault(_k, _v)
 
 SUFIXOS: dict[str, tuple[str, str]] = {

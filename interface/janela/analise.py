@@ -45,6 +45,8 @@ class AnaliseMixin(EscolhaResultadoMixin):
         from nucleo.esboco_modelo.regenerar import regenerar
         regenerar(self.proj.sap)                     # nó movido: plano por referência / linha convertida vão junto
         self.proj.atualizar()
+        from interface.janela.casca_ribbon import refletir
+        refletir(self)                               # r49: desfazer/refazer troca Barras ↔ Cascas: o combo junto
         self.arvore.carregar(self.proj.sap)
         self._arvore_resultados()
         self.aisc = {}

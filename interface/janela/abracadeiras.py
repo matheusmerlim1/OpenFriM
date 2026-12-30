@@ -17,9 +17,10 @@ MODOS_ABRAC = {"todas": "Todas as abraçadeiras com o fator", "maior": "Só a de
 def menu_abracadeiras(j, c) -> list:
     """Seta do Analisar abraçadeiras: o que mostrar e, no fim, o modo Verificar abraçadeiras (o botão ao lado, no
     grupo Verificar da aba 3: mostrar todas, remover e adicionar — uma ferramenta só, 17/dez)."""
-    return ([c("abracadeira", t, lambda k=k: j.mostrar_abracadeiras(k), f"Abraçadeiras: {t.lower()}")
+    return ([c("abrac_" + k, t, lambda k=k: j.mostrar_abracadeiras(k), f"Abraçadeiras: {t.lower()}",
+               demo="abracadeira")
              for k, t in MODOS_ABRAC.items()]
-            + [c("abracadeira", "Verificar abraçadeiras (remover / adicionar)…", lambda: j.verificar_abracadeiras(),
+            + [c("abrac_verificar", "Verificar abraçadeiras (remover / adicionar)…", lambda: j.verificar_abracadeiras(),
                  "Todas as abraçadeiras do modelo: clique na bolinha remove; em dois tubos adiciona")])
 
 

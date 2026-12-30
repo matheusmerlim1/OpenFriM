@@ -79,7 +79,10 @@ def quantidades(m, lista) -> list[dict]:
     for q in por.values():
         if q["familia"] is None:
             q["perfil"] = f"{q['perfil']} ({q['qtd']} {I.t('pç')})"
-    return sorted(por.values(), key=lambda q: (q["L"] is None, q["perfil"]))
+    from nucleo.detalhe.blocos import linha_lista                   # blocos de concreto da base
+    bl = [{"perfil": f"{b['espec']} ({b['qtd']} {I.t('pç')})", "L": None, "massa": 0.0, "familia": None,
+           "qtd": b["qtd"]} for b in linha_lista(m)]
+    return sorted(por.values(), key=lambda q: (q["L"] is None, q["perfil"])) + bl
 
 
 def _num(v, casas) -> str:
@@ -197,12 +200,14 @@ def compor(fo, m, geos, lista, esc_folha=None, arranjo: str = "coluna"):
     pt = ex.get("portico")
     if pt is None:
         info = portico(m, geos.g3d.barras, rot)
-        pt = ex["portico"] = (info, P.projetar(P.parte(m, geos.g3d, info[1]), info[0]) if info else None)
+        g3 = getattr(geos, "g3d_inteiro", geos.g3d)
+        pt = ex["portico"] = (info, P.projetar(P.parte(m, g3, info[1]), info[0]) if info else None)
 
     def h_min(g, pad):
         return g.altura / F.AUTO[-1] + pad[2] + pad[3]
-    mins = (h_min(pt[1], PAD_ELEV) if pt[0] else 0.0, h_min(geos["iso"], PAD_ISO),
-            max(h_min(geos["superior"], PAD_SUP), h_min(geos["lateral"], PAD_ELEV)))
+    gi = getattr(geos, "inteira", geos.__getitem__)          # sem a vista interrompida (nucleo/detalhe/quebra)
+    mins = (h_min(pt[1], PAD_ELEV) if pt[0] else 0.0, h_min(gi("iso"), PAD_ISO),
+            max(h_min(gi("superior"), PAD_SUP), h_min(gi("lateral"), PAD_ELEV)))
     cel = AR.celulas(fo, len(linhas_quantidades(qs)), arranjo, mins)
     if cel is None:
         return False
@@ -210,7 +215,7 @@ def compor(fo, m, geos, lista, esc_folha=None, arranjo: str = "coluna"):
     fo.vistas, fo.extras = [], {"obra": obra, "tabela": tab, "quantidades": qs, "rotulos": rot, "arranjo": arranjo}
     tits = {"g:iso": I.t(P.NOMES["iso"]), "g:superior": I.t(P.NOMES["superior"]),
             "g:lateral": I.t(P.NOMES["lateral"])}
-    geo = {"g:iso": geos["iso"], "g:superior": geos["superior"], "g:lateral": geos["lateral"]}
+    geo = {"g:iso": gi("iso"), "g:superior": gi("superior"), "g:lateral": gi("lateral")}
     if pt[0] is not None:
         tits["g:portico"] = f"{I.t('PÓRTICO')} — {I.t('EIXO')} {pt[0][2]}"
         geo["g:portico"] = pt[1]
@@ -270,15 +275,18 @@ def anotar(m, v, lista, est, rot) -> list[dict]:
     """Cotas automáticas de uma vista da prancha geral (ids com o id da vista: não colidem com os da folha 2)."""
     if v.nome == "iso" or not len(v.geo.barras):
         return []
-    cs = [dict(c, id=v.id + c["id"][len(v.nome):]) for c in C.cotas_vista(m, v.geo) if c["tipo"] != "el"]
+    cs = [dict(c, id=v.id + c["id"][len(v.nome):]) for c in C.cotas_vista(m, v.geo)
+          if c["tipo"] != "el" and not c.get("fora")]          # fora a fora: só na folha das vistas
     if v.nome == "superior":
         return cs + EX.grade(v.nome, v.id, rot, 6.0, 26.0)
     cs += EX.niveis(m, v.id, v.geo.barras)
-    hs = EX.parciais(m, v.geo, v.id, 6.0) if v.id.endswith("g:portico") else []
+    gs = EX.grade(v.nome, v.id, rot, 6.0, 26.0)
+    eh = [p for g in gs if g["tipo"] == "gx" for p in g["pos"]]
+    hs = EX.parciais(m, v.geo, v.id, 6.0, eixos_h=eh) if v.id.endswith("g:portico") else []
     cs += hs + EX.grade(v.nome, v.id, rot, 16.0 if hs else 6.0, 26.0)
-    for c in hs:                                        # vão curto demais para o texto: começa oculto
-        if abs(c["b"] - c["a"]) / v.escala < 0.62 * 2.5 * len(c["texto"]) + 1.0:
-            c["oculta_auto"] = True
+    for c in hs:                       # vão curto para "n × p = L": só "n × p" (o texto encolhe, nunca some)
+        if abs(c["b"] - c["a"]) / v.escala < 0.62 * 2.5 * len(c["texto"]) + 1.0 and " = " in c["texto"]:
+            c["texto"] = c["texto"].split(" = ")[0]
     if (est.get("opcoes") or {}).get("rotulos") and v.id.endswith("g:portico"):
         r = EX.rotulos_barras(m, v.geo, v.id, lista.por_barra)
         if r:
@@ -340,5 +348,6 @@ def _coluna(x, w, yc, lin, qs, pal, ultima, fr) -> list:
             pr.append(("lc", np.array([[[x + T.PAD, y], [x + T.PAD + 4.0, y]]]), 2.4, pal[q["familia"]]))
             dx = 6.0
         pr.append(("t", x + T.PAD + dx, y, T.H_TXT, row[0], "em", 0.0))
-        pr += [("t", (x0 + x1) / 2, y, T.H_TXT, s, "cm", 0.0) for x0, x1, s in zip(xs[1:-1], xs[2:], row[1:])]
+        pr += [("t", (x0 + x1) / 2, y, T.H_TXT, T.celula(s), "cm", 0.0) for x0, x1, s in zip(xs[1:-1], xs[2:],
+                                                                                              row[1:])]
     return pr

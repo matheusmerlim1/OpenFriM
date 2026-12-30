@@ -67,7 +67,7 @@ def botao_lista(j, p, c):
                             "Lista de material do modelo: consolidada (por perfil, com quantidade, comprimento, "
                             "massa e área totais), completa (cada peça separada) e de corte (como a do SOLIDWORKS), "
                             "com os totais; não precisa de análise")
-    menu = [c("lista_material", "Mostrar lista de material", lambda: mostrar(j),
+    menu = [c("lista_mostrar", "Mostrar lista de material", lambda: mostrar(j),
               "Abre a lista numa janela (ordenar, copiar, exportar para Excel ou CSV)"),
             c("excel_lista", "Exportar lista de material para Excel…", lambda: exportar_excel(j),
               "Salva as listas consolidada, completa e de corte num .xlsx (uma planilha cada), sem abrir a "

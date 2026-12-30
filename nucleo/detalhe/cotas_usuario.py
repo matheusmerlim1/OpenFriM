@@ -77,7 +77,9 @@ def renderizar(m, v, r: dict) -> list[dict]:
     if len(nos) != len(r.get("nos") or []) or not nos:
         return []
     X = {n: np.asarray(m.juntas[n], float) for n in nos}
-    loc = {n: v.local(*P.ponto_vista(v.nome, X[n])) for n in nos}
+    from nucleo.detalhe import quebra as Q
+    qs = getattr(v.geo, "quebras", None) or []                     # vista interrompida: nós deslocados
+    loc = {n: v.local(*P.ponto_vista(v.nome, Q.mapear(qs, X[n]) if qs else X[n])) for n in nos}
     base = {"usuario": True, "rid": r.get("id"), "lado": float(r.get("lado", 10.0)), "oculta": False}
     tp = r.get("tipo")
     if tp == "el":

@@ -106,10 +106,39 @@ def hef_efetiva(ch: dict, P: np.ndarray, c: dict) -> float:
     return min(hef, max(max(perto) / 1.5, G.s_max(P) / 3.0))
 
 
-def cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
+def cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None, kc=False) -> float:
     """Ncbg (N) dos chumbadores P (os tracionados); T = trações deles (excentricidade e'N) ou None = centrada.
     ANc = retângulo dos chumbadores P afastado 1,5·hef de cada lado, cortado pelas bordas (nucleo/chumbadores_geom.
-    bordas: placa = só a do lado +X; ressalto = as 4 faces); ca,min = a menor delas; peça estreita: hef'."""
+    bordas: placa = só a do lado +X; ressalto = as 4 faces); ca,min = a menor delas; peça estreita: hef'.
+    kc = _chave_ch(ch) já feita (resistencias: uma vez para as duas contas); False = fazer aqui."""
+    hef, a, psi_ed, psi_c, psi_cp, nb = _cone_fixo(ch, P, kc)
+    psi_ec = 1.0
+    if T is not None and T.sum() > 0:
+        for k in (0, 1):
+            e = abs(float((T * P[:, k]).sum() / T.sum() - P[:, k].mean()))
+            psi_ec *= min(1.0, 1.0 / (1.0 + e / (1.5 * hef)))
+    return a * psi_ec * psi_ed * psi_c * psi_cp * nb
+
+
+# Tempo r63: tudo do cone menos ψec,N depende só do chumbador e dos chumbadores P (tracionados) — era refeito em cada
+# combinação (1ª troca de combinação depois da verificação). Guardado pela chave exata de _chave_fixos.
+_CONE: dict = {}
+
+
+def _cone_fixo(ch: dict, P: np.ndarray, kc=False) -> tuple:
+    chave = _chave_fixos(ch, P, None, None, False, kc)
+    r = _CONE.get(chave) if chave is not None else None
+    if r is None:
+        r = _cone_calc(ch, P)
+        if chave is not None:
+            if len(_CONE) > 1024:
+                _CONE.clear()
+            _CONE[chave] = r
+    return r
+
+
+def _cone_calc(ch: dict, P: np.ndarray) -> tuple:
+    """(hef', ANc/ANco limitado, ψed,N, ψc,N, ψcp,N, Nb) — os fatores na ordem da conta de cone()."""
     c = G.bordas(ch, P)
     hef = hef_efetiva(ch, P, c)
     lado = {f: 1.5 * hef if v is None else min(1.5 * hef, max(v, 0.0)) for f, v in c.items()}
@@ -117,11 +146,6 @@ def cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
     ly = float(P[:, 1].max() - P[:, 1].min())
     ANc = (lx + lado["-x"] + lado["+x"]) * (ly + lado["-y"] + lado["+y"])
     ANco = 9.0 * hef * hef
-    psi_ec = 1.0
-    if T is not None and T.sum() > 0:
-        for k in (0, 1):
-            e = abs(float((T * P[:, k]).sum() / T.sum() - P[:, k].mean()))
-            psi_ec *= min(1.0, 1.0 / (1.0 + e / (1.5 * hef)))
     ca = G.c_min(ch, P)
     psi_ed = 1.0 if ca is None or ca >= 1.5 * hef else 0.7 + 0.3 * max(ca, 0.0) / (1.5 * hef)
     psi_c = 1.0 if ch["fissurado"] else (1.25 if ch["tipo"] == "pre" else 1.4)
@@ -130,7 +154,7 @@ def cone(ch: dict, P: np.ndarray, T: np.ndarray | None = None) -> float:
     if ch["tipo"] == "pos" and not ch["fissurado"] and cmin is not None:
         cac = 4.0 * float(ch["hef"])
         psi_cp = 1.0 if cmin >= cac else max(cmin, 1.5 * hef) / cac
-    return min(ANc, len(P) * ANco) / ANco * psi_ec * psi_ed * psi_c * psi_cp * _nb(ch, hef)
+    return hef, min(ANc, len(P) * ANco) / ANco, psi_ed, psi_c, psi_cp, _nb(ch, hef)
 
 
 def _vcb(ch, ca1: float, da: float) -> float:
@@ -196,7 +220,8 @@ def resistencias(ch: dict, f: dict) -> dict:
            "aco_corte": phi_v_aco * 0.6 * ase * futa * (0.8 if ch.get("graute") else 1.0)}
     P, T = f["P"], f["T"]
     trac = T > 1e-9
-    out["cone"] = phi_n_conc * cone(ch, P[trac], T[trac]) if trac.any() else phi_n_conc * cone(ch, P)
+    kc = _chave_ch(ch)
+    out["cone"] = phi_n_conc * cone(ch, P[trac], T[trac], kc) if trac.any() else phi_n_conc * cone(ch, P, None, kc)
     if VG.e_vergalhao(ch):
         out["pullout"] = VG.pullout(ch, fc)                         # gancho ou aderência da barra reta
     elif pre:
@@ -204,7 +229,7 @@ def resistencias(ch: dict, f: dict) -> dict:
     else:
         out["pullout"] = phi_n_conc * float(ch["np"]) * 1e3 if ch.get("np") else None
     if G.soldado(ch):
-        return _ressalto(ch, f, out, da, abrg, pre)
+        return _ressalto(ch, f, out, da, abrg, pre, kc)
     borda = ch.get("borda")
     out["lateral"] = None
     if pre and abrg > 0 and borda is not None and float(ch["hef"]) > 2.5 * float(borda):
@@ -218,14 +243,14 @@ def resistencias(ch: dict, f: dict) -> dict:
         longe = _vcb(ch, float(borda) + (int(ch["colunas"]) - 1) * float(ch["sx"]), da)
         out["borda"] = 0.70 * min(perto, longe)
     kcp = 1.0 if float(ch["hef"]) < 65.0 else 2.0
-    out["pryout"] = 0.70 * kcp * cone(ch, P)
+    out["pryout"] = 0.70 * kcp * cone(ch, P, None, kc)
     return out
 
 
-def _ressalto(ch, f, out, da, abrg, pre) -> dict:
+def _ressalto(ch, f, out, da, abrg, pre, kc=False) -> dict:
     """Lateral (por chumbador, "lateral_vet") e borda ao corte (pior fila de cada face) no ressalto e na laje."""
     P = f["P"]
-    chave = _chave_fixos(ch, P, da, abrg, pre)
+    chave = _chave_fixos(ch, P, da, abrg, pre, kc)
     fixos = _FIXOS.get(chave) if chave is not None else None
     if fixos is None:
         fixos = _fixos_ressalto(ch, P, da, abrg, pre)
@@ -244,15 +269,34 @@ def _ressalto(ch, f, out, da, abrg, pre) -> dict:
 _FIXOS: dict = {}
 
 
-def _chave_fixos(ch: dict, P: np.ndarray, da, abrg, pre):
-    """Chave exata (repr de cada valor, com o tipo); None = algum valor que não é escalar simples (sem guardar)."""
-    itens = []
-    for k, v in sorted(ch.items()):
-        if not (v is None or isinstance(v, (bool, int, float, str))):
-            return None
-        itens.append((k, type(v).__name__, repr(v)))
+def _chave_ch(ch: dict):
+    """Parte do chumbador da chave: (nome, tipo, valor) na ordem do dicionário — float pelo repr (-0.0 ≠ 0.0), listas
+    (pontos do grupo de ressalto) como tuplas do mesmo jeito; None = algum valor que não é escalar simples nem lista
+    deles (sem guardar). Outra ordem das chaves só deixa de achar (r63: sem sorted nem repr de tudo, ~3× mais
+    rápida; o grupo de ressalto, com "pontos", não era guardado)."""
+    try:
+        return tuple((k, type(v), _valor(v)) for k, v in ch.items())
+    except TypeError:
+        return None
+
+
+def _valor(v):
+    if isinstance(v, float):
+        return repr(v)
+    if v is None or isinstance(v, (bool, int, str)):
+        return v
+    if isinstance(v, (list, tuple)):
+        return tuple((type(x), _valor(x)) for x in v)
+    raise TypeError(type(v).__name__)
+
+
+def _chave_fixos(ch: dict, P: np.ndarray, da, abrg, pre, kc=False):
+    """Chave exata (chumbador por _chave_ch, posições pelos bytes); None = sem guardar. kc = _chave_ch(ch) já feita."""
+    kc = _chave_ch(ch) if kc is False else kc
+    if kc is None:
+        return None
     P = np.ascontiguousarray(P)
-    return tuple(itens), P.dtype.str, P.shape, P.tobytes(), repr(da), repr(abrg), bool(pre)
+    return kc, P.dtype.str, P.shape, P.tobytes(), repr(da), repr(abrg), bool(pre)
 
 
 def _fixos_ressalto(ch, P, da, abrg, pre) -> dict:

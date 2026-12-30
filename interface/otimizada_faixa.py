@@ -4,14 +4,18 @@ alças — a da esquerda dá quantos valores abaixo, a da direita quantos acima 
 mais perto até ali; arrastar ajusta; setas do teclado (← → mexem na de cima, Shift+← → na de baixo).
 
 LinhaVariavel: uma linha por variável — caixa de marcar (variar ou não), passo (cotas) ou ordem/série (perfis),
-a barra e o texto vivo com os valores que vão rodar ("H: 800, 900, … 1 800 mm (11 valores)")."""
+a barra e o texto vivo com os valores que vão rodar ("H: 800, 900, … 1 800 mm (11 valores)"). Perfis (29/dez):
+"Famílias…" escolhe as famílias permitidas (W, tubo quadrado, circular, cantoneira… — interface/
+otimizada_familias); com outras além da do atual, a faixa é a dos perfis de todas elas pela massa por metro."""
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout, QLabel, QPushButton,
+                               QSizePolicy, QWidget)
 
 from nucleo.otimizacao import faixas as F
+from nucleo.otimizacao import familias as FM
 
 MAX = 10
 PASSOS = (10.0, 25.0, 50.0, 100.0, 200.0, 250.0, 500.0)
@@ -117,7 +121,8 @@ class LinhaVariavel(QObject):
         self.var = var
         self.ck = QCheckBox(var["rotulo"])
         self.ck.setToolTip(f"Variar: {var['rotulo']} (atual: {_txt(var['atual'], var['unidade'])})")
-        self.sp_passo = self.cb_ordem = self.ck_serie = None
+        self.sp_passo = self.cb_ordem = self.ck_serie = self.bt_familias = None
+        self.familias: list | None = None             # None = só a família do perfil atual
         self.opcao = QWidget()
         h = QHBoxLayout(self.opcao)
         h.setContentsMargins(0, 0, 0, 0)
@@ -140,9 +145,20 @@ class LinhaVariavel(QObject):
             self.cb_ordem.setToolTip("Como os perfis da família são enfileirados para pegar os menores e os maiores")
             self.cb_ordem.currentIndexChanged.connect(lambda _: self._mudou())
             h.addWidget(self.cb_ordem, 1)
-            self.ck_serie = self.serie = QCheckBox("Mesma série")
+            self.ck_serie = QCheckBox("Mesma série")
             self.ck_serie.setToolTip("Só os perfis da mesma altura nominal do atual (ex.: W 200 × …)")
             self.ck_serie.toggled.connect(lambda _: self._mudou())
+            self.bt_familias = QPushButton("Famílias…")
+            self.bt_familias.setToolTip("Famílias que podem entrar no lugar do perfil atual (W, tubo quadrado, "
+                                        "tubo circular, cantoneira, U…): os perfis de todas as marcadas entram na "
+                                        "faixa, pela massa por metro")
+            self.bt_familias.clicked.connect(lambda: self.escolher_familias())
+            self._dica_fam = self.bt_familias.toolTip()
+            self.serie = QWidget()
+            hs = QHBoxLayout(self.serie)
+            hs.setContentsMargins(0, 0, 0, 0)
+            hs.addWidget(self.ck_serie)
+            hs.addWidget(self.bt_familias)
         self.barra = BarraFaixa(menos, mais)
         self.barra.mudou.connect(lambda *_: self._mudou())
         self.lb = QLabel("")
@@ -164,8 +180,44 @@ class LinhaVariavel(QObject):
         v = self.var
         if v["tipo"] == "cota":
             return F.alturas(v["atual"], self.sp_passo.value(), self.barra.menos, self.barra.mais)
+        if self.outras_familias():
+            return FM.vizinhos(v["atual"], self.familias, self.barra.menos, self.barra.mais,
+                               self.cb_ordem.currentData(), area=v.get("area"))
         return F.vizinhos(v["atual"], self.barra.menos, self.barra.mais, self.cb_ordem.currentData(),
                           self.ck_serie.isChecked())
+
+    def familia_atual(self) -> str | None:
+        return FM.familia_de(self.var["atual"])
+
+    def outras_familias(self) -> bool:
+        """Há família marcada além da do perfil atual (a faixa sai das famílias marcadas)."""
+        return bool(self.familias) and set(self.familias) != {self.familia_atual()}
+
+    def definir_familias(self, familias):
+        """Famílias permitidas (lista de chaves; None/[] = só a do atual)."""
+        self.familias = list(familias) if familias else None
+        n = len(self.familias or ())
+        self.bt_familias.setText(f"Famílias ({n})…" if self.outras_familias() else "Famílias…")
+        self.bt_familias.setToolTip(f"Famílias permitidas: {FM.texto(self.familias, max_itens=8)}"
+                                    if self.outras_familias() else self._dica_fam)
+        if self.fixa and self.outras_familias():        # seção do modelo: com famílias marcadas já pode variar
+            self.fixa = False
+            self.ck.setEnabled(True)
+        self.ck_serie.setEnabled(not self.outras_familias())
+        if self.outras_familias():
+            self.ck.setChecked(True)
+        self._mudou()
+
+    def escolher_familias(self, dialogo=None) -> bool:
+        """Abre a lista de famílias (dialogo: um DialogoFamilias já montado — os testes clicam nele)."""
+        from interface.otimizada_familias import DialogoFamilias
+        atual = self.familia_atual()
+        d = dialogo or DialogoFamilias(self.ck.window(), self.var["atual"],
+                                       self.familias or ([atual] if atual else []))
+        if dialogo is None and d.exec() != QDialog.Accepted:
+            return False
+        self.definir_familias(d.escolhidas())
+        return True
 
     def marcada(self) -> bool:
         return self.ck.isChecked()
@@ -177,6 +229,9 @@ class LinhaVariavel(QObject):
         on = self.ck.isChecked()
         for w in (self.opcao, self.serie, self.barra):
             w.setEnabled(on)
+        if self.bt_familias is not None:                 # escolher famílias sempre pode (liga a linha)
+            self.serie.setEnabled(True)
+            self.ck_serie.setEnabled(on and not self.outras_familias())
         atual = _txt(self.var['atual'], self.var['unidade'])
         fica = f"fica {atual} (sem perfis vizinhos)" if getattr(self, "fixa", False) else f"fica {atual}"
         self.lb.setText(self.texto() if on else fica)

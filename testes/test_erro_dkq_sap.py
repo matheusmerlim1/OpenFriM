@@ -3,7 +3,7 @@
 O programa analisava as seções Thin lidas do SAP2000 com a placa espessa (MITC4). A matriz de placa de um elemento
 Shell-Thin do SAP2000 26 (testes/bateria_sap_erros35, "placa_fina") é a DKQ dentro dos 4–5 algarismos que o SAP2000
 imprime. placa8 (8 × 8 áreas Shell-Thin, test_erro_casca_terceiros): reações 3,2 % → 2e-5, flecha 0,37 % → 5e-7.
-Shell-Thick e as cascas do próprio programa não mudam (MITC4)."""
+Shell-Thick e as cascas do próprio programa não mudam (MITC4). Casca-4: triângulo Thin com a DKT."""
 import json
 from pathlib import Path
 
@@ -37,13 +37,16 @@ def test_patch_curvatura_constante():
     assert np.allclose(K, K.T, rtol=0, atol=1e-9 * np.abs(K).max())
 
 
-def test_triangulo_fica_com_a_mitc4():
+def test_triangulo_com_a_dkt():
+    """Casca-4: o triângulo Thin tem a placa DKT (como o SAP2000; antes ficava com a MITC4 — test_casca4_dkt)."""
     from nucleo.casca_dkq import placa_dkq
     from nucleo.casca_formulacao import k_elemento
     tri = np.array([[0.0, 0, 0], [500, 0, 0], [0, 400, 0], [0, 400, 0]])
-    assert placa_dkq(tri[:, :2], E, NU, 10.0) is None
+    assert placa_dkq(tri[:, :2], E, NU, 10.0) is not None
     c = {"E": E, "nu": NU, "t": 10.0, "tipo": "casca"}
-    assert np.array_equal(k_elemento(tri, dict(c, dkq=True)), k_elemento(tri, c))
+    assert not np.allclose(k_elemento(tri, dict(c, dkq=True)), k_elemento(tri, c))
+    dois = np.array([[0.0, 0], [0, 0], [500, 0], [500, 0]])          # 2 lados degenerados: não é triângulo
+    assert placa_dkq(dois, E, NU, 10.0) is None
 
 
 def test_secao_thin_volta_do_proprio_arquivo(tmp_path):

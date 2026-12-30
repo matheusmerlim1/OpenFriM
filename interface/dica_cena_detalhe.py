@@ -1,7 +1,8 @@
 """Cenas do balão animado dos botões da aba 9 Detalhamento (28/dez), cada uma na folha em miniatura:
 
 - Folha de conjunto: a moldura, a isométrica, a lista de corte e o carimbo aparecem;
-- Gerar automático: a vista arrastada volta para o lugar;  Tamanho da folha: a folha cresce de A4 para A3;
+- Gerar automático: as opções são marcadas no diálogo e a vista arrastada volta para o lugar;
+- Tamanho da folha: a folha cresce de A4 para A3;
 - Balão: o clique na barra põe o balão com o número do item;  Nota: o texto aparece onde se clicou;
 - Desfazer/Refazer na folha: a vista volta / vai de novo;  Apagar da folha: a cota selecionada some;
 - Mostrar ocultos: a cota volta;  Exportar PDF/DXF: a folha vira o arquivo;
@@ -62,14 +63,24 @@ def conjunto(q):
         q.linha(QPointF(110, 18), QPointF(110, 54), EXISTE, 1.0)
 
 
-AUTO = Cena((("espera", 0.2), ("mostra", "volta", 0.9)), cursor=False)
+AUTO = Cena((("espera", 0.2), ("mostra", "escolha", 0.7), ("mostra", "volta", 0.9)), cursor=False)
 
 
 def auto(q):
+    """A escolha (folhas, vistas, detalhes) é marcada item a item no diálogo; depois a vista volta para o lugar."""
     _folha(q)
-    s = q.e.s("volta")
-    _iso(q, dx=-25 * (1 - s), dy=20 * (1 - s))
-    if s >= 1:
+    e, v = q.e.s("escolha"), q.e.s("volta")
+    if v <= 0:                                     # o diálogo fecha quando a vista começa a voltar
+        _ret(q, 120, 22, 62, 52, SEL)
+        for k in range(3):
+            y = 32 + 14 * k
+            _ret(q, 126, y, 7, 7, EXISTE)
+            q.linha(QPointF(138, y + 3.5), QPointF(174, y + 3.5), EXISTE, 1.0)
+            if e * 3 > k + 0.5:
+                q.linha(QPointF(127, y + 3.5), QPointF(129.5, y + 6), AZUL, 1.6)
+                q.linha(QPointF(129.5, y + 6), QPointF(133, y + 1), AZUL, 1.6)
+    _iso(q, dx=-25 * (1 - v), dy=20 * (1 - v))
+    if v >= 1:
         _cota(q)
 
 

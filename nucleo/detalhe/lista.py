@@ -16,6 +16,7 @@ COLUNAS = ("Item", "Qtd.", "Título", "Comprimento (mm)", "Material", "Massa (kg
 # ou, com a opção "eixo", o do eixo entre nós (o da Lista de material)
 NOTA = "Comprimento de corte: aparado na face da peça em que a barra chega (fibra mais longa)"
 NOTA_EIXO = "Comprimento entre nós (eixo das barras); o corte real desconta os encaixes nas outras peças"
+NOTA_AUX = "Fora da lista (elementos de cálculo, não fabricados)"
 
 
 @dataclass
@@ -36,6 +37,8 @@ class ListaCorte:
     itens: list
     massa_total: float
     por_barra: dict                         # barra → número do item
+    auxiliares: list = field(default_factory=list)   # [(título, qtd, motivo)] — nucleo/detalhe/auxiliares
+    por_no: dict = field(default_factory=dict)        # ("Chumbador"/"Placa"/"Bloco", nó) → nº (lista_base)
 
     def linhas(self) -> list[list[str]]:
         """Linhas de texto da tabela (sem cabeçalho), com a de total no fim."""
@@ -44,6 +47,12 @@ class ListaCorte:
         if out:
             out.append(["", "", I.t("Total"), "", "", _num(self.massa_total, 1)])
         return out
+
+    def rodape_aux(self) -> str:
+        """Linha do rodapé com os elementos de cálculo que ficaram fora ("" sem nenhum)."""
+        if not self.auxiliares:
+            return ""
+        return I.t(NOTA_AUX) + ": " + "; ".join(f"{t} × {q}" for t, q, _ in self.auxiliares)
 
     def item(self, chave: str) -> ItemCorte | None:
         return next((it for it in self.itens if it.chave == chave), None)
@@ -89,13 +98,23 @@ def _titulo(it: dict, titulo) -> str:
 
 def lista_corte(m, barras=None, eixo: bool = False) -> ListaCorte:
     """Itens de corte do modelo (barras = só estas; None = todas). eixo = comprimento entre nós (o da Lista de
-    material); senão o de corte (aparado nos encaixes: peças iguais só com o mesmo comprimento de corte)."""
+    material); senão o de corte (aparado nos encaixes: peças iguais só com o mesmo comprimento de corte).
+    Elementos de cálculo (links rígidos, material sem peso, cabos/lingas — nucleo/detalhe/auxiliares) ficam fora
+    dos itens e da massa; vão só em `auxiliares` (rodapé)."""
+    from nucleo.detalhe.auxiliares import classificador
     from nucleo.lista_material import lista
     from nucleo.lista_material_tabela import titulo
     res = lista(m, juntar="continuo")             # peças físicas: o pilar contínuo é uma peça (como no SOLIDWORKS)
-    its = res["itens"] if eixo else _itens_corte(m, res["pecas"])
+    motivo_item = classificador(m)
+    pcs = [p for p in res["pecas"] if not motivo_item(p)]
+    its = [it for it in res["itens"] if not motivo_item(it)] if eixo else _itens_corte(m, pcs)
     sel = None if barras is None else set(barras)
-    itens, por_barra, total = [], {}, 0.0
+    itens, por_barra, total, aux = [], {}, 0.0, {}
+    for p in res["pecas"]:
+        mt = motivo_item(p)
+        if mt and (sel is None or sel.intersection(p.get("barras") or ())):
+            k = (_titulo(p, titulo), mt)
+            aux[k] = aux.get(k, 0) + int(p["qtd"])
     for it in its:
         bs = list(it.get("barras") or [])
         if sel is not None:
@@ -109,7 +128,11 @@ def lista_corte(m, barras=None, eixo: bool = False) -> ListaCorte:
                                it.get("massa"), mt, bs))
         for f in bs:
             por_barra[f] = n
-    return ListaCorte(itens, total, por_barra)
+    por_no: dict = {}
+    if sel is None:                     # peças da base: chumbador (nº), placa e bloco (nucleo/detalhe/lista_base)
+        from nucleo.detalhe.lista_base import completar
+        total += completar(m, res["pecas"], its, itens, por_no)
+    return ListaCorte(itens, total, por_barra, [(t, q, mt) for (t, mt), q in aux.items()], por_no)
 
 
 def _itens_corte(m, pecas: list[dict]) -> list[dict]:

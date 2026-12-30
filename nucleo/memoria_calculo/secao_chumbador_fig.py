@@ -24,12 +24,20 @@ def _plt():
     return plt
 
 
-def planta(m, res: list[dict], cfgs: list[dict], arq) -> tuple[Path, dict]:
-    """PNG da planta das bases; devolve (arquivo, layout) — o layout tem as caixas dos rótulos (pt)."""
+def planta(m, res: list[dict], cfgs: list[dict], arq, proj=None) -> tuple[Path, dict]:
+    """PNG da planta das bases; devolve (arquivo, layout) — o layout tem as caixas dos rótulos (pt). O mesmo layout
+    não é desenhado de novo (figura_guardada; proj = o do cache em disco da memória, opcional)."""
+    import sys
     from nucleo.chumbadores_planta import layout
+    from nucleo.memoria_calculo import figura_guardada as FG
+    L = layout(m, res, cfgs, medir)
+    ch = FG.chave("planta_chumbadores", L, (sys.modules[__name__],))
+    return FG.guardada(proj, ch, arq, lambda a: _planta(L, a)), L
+
+
+def _planta(L: dict, arq) -> None:
     from nucleo.idioma.documentos import traduzir_figura
     plt = _plt()
-    L = layout(m, res, cfgs, medir)
     x0, y0, x1, y1 = _conteudo(L)
     fig = plt.figure(figsize=((x1 - x0) / 72, (y1 - y0) / 72), dpi=220)
     ax = fig.add_axes((0, 0, 1, 1))
@@ -52,7 +60,6 @@ def planta(m, res: list[dict], cfgs: list[dict], arq) -> tuple[Path, dict]:
     traduzir_figura(fig)
     fig.savefig(arq)
     plt.close(fig)
-    return Path(arq), L
 
 
 def _conteudo(L: dict, folga: float = 6.0) -> tuple[float, float, float, float]:
@@ -135,12 +142,20 @@ def _limites(prims: list[dict]) -> tuple[float, float, float, float]:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def croqui(cfg: dict, arq) -> Path:
-    """PNG do croqui da configuração: planta à esquerda, corte à direita (mm)."""
+def croqui(cfg: dict, arq, proj=None) -> Path:
+    """PNG do croqui da configuração: planta à esquerda, corte à direita (mm). As mesmas primitivas não são
+    desenhadas de novo (figura_guardada)."""
+    import sys
     from nucleo.chumbadores_croqui import desenho
+    from nucleo.memoria_calculo import figura_guardada as FG
+    d = desenho(cfg)
+    ch = FG.chave("croqui_chumbador", (cfg["letra"], d), (sys.modules[__name__],))
+    return FG.guardada(proj, ch, arq, lambda a: _croqui(cfg, d, a))
+
+
+def _croqui(cfg: dict, d: dict, arq) -> None:
     from nucleo.idioma.documentos import traduzir_figura
     plt = _plt()
-    d = desenho(cfg)
     fig, axs = plt.subplots(1, 2, figsize=(7.2, 3.6), dpi=200, gridspec_kw={"width_ratios": [1, 1]})
     for ax, chave, tit in ((axs[0], "planta", "Planta"), (axs[1], "corte", "Corte")):
         x0, y0, x1, y1 = _limites(d[chave])
@@ -158,4 +173,3 @@ def croqui(cfg: dict, arq) -> Path:
     fig.tight_layout()
     fig.savefig(arq)
     plt.close(fig)
-    return Path(arq)

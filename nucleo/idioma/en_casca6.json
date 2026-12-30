@@ -1,0 +1,16 @@
+{
+ "exato": {
+  "Maior tensão de von Mises (pior face, no centro dos elementos) das cascas de cada ligação — trecho de cada barra junto do nó que virou casca. A tensão local inclui a concentração na ligação; a verificação das barras pela norma segue pelos esforços.": "Largest von Mises stress (worst face, at element centres) of the shells of each connection — the segment of each member next to the node that became shell. The local stress includes the concentration at the connection; the code check of the members follows the forces.",
+  "σvm máx. (MPa)": "σvm max. (MPa)",
+  "Elementos": "Elements",
+  "Máx. ligações em casca": "Max. connections as shells",
+  "todas": "all",
+  "No automático, no máximo este número de ligações vira casca: se o modelo tem mais, entram as de maior razão de tensão na 1ª passada em barras (o log diz quais). Todas = sem teto (treliça densa fica lenta).": "In automatic mode at most this number of connections becomes shells: if the model has more, the ones with the highest stress ratio in the 1st frame pass are taken (the log says which). All = no cap (a dense truss gets slow).",
+  "o máximo de ligações em casca não pode ser negativo": "the maximum number of connections as shells cannot be negative"
+ },
+ "modelos": {
+  "chapa {}: {} barra(s) sob ela em casca": "plate {0}: {1} member(s) under it as shells",
+  "Inteligente: {} de {} ligações em casca — as de maior razão de tensão na 1ª passada em barras (máximo {}): {}": "Smart: {0} of {1} connections as shells — those with the highest stress ratio in the 1st frame pass (maximum {2}): {3}",
+  "junta {}: razão {} (barra {})": "joint {0}: ratio {1} (member {2})"
+ }
+}

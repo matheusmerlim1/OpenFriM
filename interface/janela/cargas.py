@@ -163,10 +163,13 @@ class CargasMixin:
         if not m.padroes:
             QMessageBox.information(self, "Combinação", "Crie antes os padrões de carga (Cargas externas).")
             return None
+        from nucleo.copia_rapida import copia
+        antes = copia(vars(m))                             # r49: o OK do diálogo grava; o desfazer volta a este
         d = DialogoCombinacao(self, m, editando)
         ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
         if not ok or d.nome is None:
             return None
+        self.marco_com(antes)
         self.log(f"Combinação {d.nome} = {self._formula(d.nome)}" + (" (editada)" if editando else ""))
         self.editor.recarregar()
         self._modelo_mudou()
@@ -203,6 +206,7 @@ class CargasMixin:
         ok = preencher(d) if preencher is not None else d.exec() == QDialog.Accepted
         if not ok:
             return []
+        self.marco()                                       # r49: entra no desfazer
         nomes = d.criar(self.proj)
         self.editor.recarregar()
         self._modelo_mudou()

@@ -26,7 +26,8 @@ PADRAO = ({"id": "f1", "tipo": "conjunto"}, {"id": "f2", "tipo": "vistas"}, {"id
 PADRAO_UNICA = ({"id": "f1", "tipo": "unica"}, {"id": "f3", "tipo": "geral"})
 # nome da folha no carimbo quando o usuário não deu nome (a aba continua "Folha n")
 NOME_TIPO = {"conjunto": "Conjunto", "vistas": "Vistas ortogonais", "geral": "Prancha geral", "lista": "Lista de corte",
-             "unica": "Conjunto e vistas"}
+             "unica": "Conjunto e vistas", "detalhes": "Detalhes",
+             "ligacoes": "Detalhes de ligação", "trelicas": "Detalhes de treliça"}
 PAIS_AUTO = {"superior": "frontal", "lateral": "frontal"}      # alinhadas com a frontal na folha 2
 # Vista projetada (1º diedro): (tipo do pai, lado onde se clica) → tipo da vista nova
 PROJETADA = {("frontal", "d"): "lateral", ("frontal", "e"): "lateral_dir", ("frontal", "b"): "superior",

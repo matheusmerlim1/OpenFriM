@@ -36,6 +36,8 @@ MB_PRINCIPAL_POR_GDL = 0.005    # erros-45: no processo principal, a thread de c
                                 # fora da conta, o lote passava 1,7× do 1/6 da RAM e, no limitador, faltava memória
                                 # dentro do ThreadPoolExecutor (MemoryError em set_result): o lote travava para sempre
 AQUECER_S = 120.0               # espera máxima pela abertura dos processos (antivírus, exe sem freeze_support)
+PARADO_S = 120.0                # r66: tarefa pendente sem nenhum trabalhador gastar CPU por esse tempo = pool parado
+                                # (lote em série); antes .result() sem prazo: 20 min parado sob o limitador
 TOL_LAMBDA = 1e-9               # diferença relativa de λ serial × processos aceita nos testes
 
 _ativo: dict = {}               # {"ex": ProcessPoolExecutor, "falhou": bool} do lote corrente
@@ -133,8 +135,12 @@ def pool(n: int):
     try:
         yield ex
     finally:
+        parado = _ativo.get("parado")
         _ativo.clear()
-        ex.shutdown(wait=True, cancel_futures=True)
+        if parado:                                 # r66: trabalhador travado não termina — fecha sem esperar
+            for p in list((getattr(ex, "_processes", None) or {}).values()):
+                p.terminate()
+        ex.shutdown(wait=not parado, cancel_futures=True)
         with _trava:
             _ks.clear()
 
@@ -197,9 +203,9 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int, achados: list | None 
         return None
     try:
         ch = _chave_k(K)
-        r = ex.submit(_tarefa, None, KG, livre, n_modos, gdl_esparso, ch).result()   # r56: só a KG, se o
-        if isinstance(r, str):                                                      # trabalhador já tem a K
-            r = ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso, ch).result()
+        r = _esperar(ex, ex.submit(_tarefa, None, KG, livre, n_modos, gdl_esparso, ch))   # r56: só a KG, se
+        if isinstance(r, str):                                                           # o trabalhador já tem a K
+            r = _esperar(ex, ex.submit(_tarefa, K, KG, livre, n_modos, gdl_esparso, ch))
         lam, modos, pico, mec = r
     except (BrokenExecutor, RuntimeError, OSError):   # pool quebrado/fechado: o resto do lote em série
         if _ativo.get("ex") is ex:                     # (fechado por outro lote que terminou: não marca o novo)
@@ -211,6 +217,47 @@ def resolver(K, KG, livre, n_modos: int, gdl_esparso: int, achados: list | None 
     if achados is not None:
         achados.extend(mec)
     return lam, modos
+
+
+def _esperar(ex, fut):
+    """Resultado da tarefa; BrokenExecutor se o pool parou (r66): gerente do pool morto (falta de memória dentro
+    dele), nenhum trabalhador vivo ou nenhum gastando CPU por PARADO_S (processo preso: diálogo de erro, fila
+    perdida). Quem chamou faz o resto do lote em série."""
+    import time
+    from concurrent.futures import BrokenExecutor
+    from concurrent.futures import TimeoutError as Esgotou
+    cpu, desde = _cpu_trabalhadores(ex), time.monotonic()
+    while True:
+        try:
+            return fut.result(timeout=1.0)
+        except Esgotou:
+            pass
+        g = getattr(ex, "_executor_manager_thread", None)
+        ps = list((getattr(ex, "_processes", None) or {}).values())
+        agora = _cpu_trabalhadores(ex)
+        if agora != cpu:
+            cpu, desde = agora, time.monotonic()
+        if ((g is not None and not g.is_alive()) or (ps and not any(p.is_alive() for p in ps))
+                or (cpu is not None and time.monotonic() - desde > PARADO_S)):
+            fut.cancel()
+            if _ativo.get("ex") is ex:             # (sem lote: nada a marcar — _ativo vazio = sem lote)
+                _ativo["parado"] = True
+            raise BrokenExecutor()                 # (sem texto: resolver() pega e segue em série)
+
+
+def _cpu_trabalhadores(ex) -> float | None:
+    """Tempo de CPU somado dos trabalhadores (s); None fora do Windows (lá só valem gerente e processos vivos)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    import ctypes.wintypes as w
+    t = [w.FILETIME() for _ in range(4)]
+    soma = 0
+    for p in list((getattr(ex, "_processes", None) or {}).values()):
+        h = getattr(getattr(p, "_popen", None), "_handle", None)
+        if h and ctypes.windll.kernel32.GetProcessTimes(w.HANDLE(h), *(ctypes.byref(x) for x in t)):
+            soma += sum((x.dwHighDateTime << 32) + x.dwLowDateTime for x in t[2:])
+    return soma / 1e7
 
 
 MAX_KS = 4                      # Ks lembradas no lote (a mesma Estrutura em todas as combinações: 1)

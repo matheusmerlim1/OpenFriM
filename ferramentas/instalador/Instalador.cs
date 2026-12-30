@@ -1,5 +1,6 @@
 // Instalador do OpenFriM para Windows (um .exe pequeno, na raiz da página do projeto: docs/OpenFriM-Instalador.exe).
-// Baixa o OpenFriM do último release do GitHub (confere o SHA-256 publicado junto) e os motores de análise que o
+// Baixa o OpenFriM do último release do GitHub (só instala se a assinatura Ed25519 do pacote — .sig publicado junto —
+// conferir com a chave pública embutida, ChavePublica, gerada de nucleo/seguranca/chave_publica.py) e os motores de análise que o
 // usuário marcar — OpenSees 3.8.0 (site oficial da UC Berkeley), PyNite (PyPI) e Code_Aster 2025 (pacote Windows de
 // simulease.com), todos com SHA-256 fixo abaixo —, instala na pasta escolhida (padrão: a do usuário, sem
 // administrador) e cria os atalhos. Na pasta escolhida só mexe nos itens do programa (Cfg.Itens).
@@ -21,6 +22,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -205,7 +207,7 @@ class Instalacao
         var entrou = new List<string>();
         try
         {
-            ZipFile.ExtractToDirectory(zip, novo);
+            Extrair(zip, novo);
             string origem = Path.Combine(novo, raizNoZip);
             if (!Directory.Exists(origem)) throw new InvalidDataException("pacote sem a pasta " + raizNoZip);
             Directory.CreateDirectory(velho);
@@ -225,6 +227,17 @@ class Instalacao
             throw;
         }
         try { Apagar(novo); Apagar(velho); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    // nenhum item do zip sai da pasta de destino (zip-slip: "..\\" ou caminho absoluto no nome do item)
+    static void Extrair(string zip, string destino)
+    {
+        string raiz = Path.GetFullPath(destino).TrimEnd('\\') + "\\";
+        using (var z = ZipFile.OpenRead(zip))
+            foreach (var e in z.Entries)
+                if (!Path.GetFullPath(Path.Combine(raiz, e.FullName)).StartsWith(raiz, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("pacote com caminho inválido (" + e.FullName + "). Nada foi instalado.");
+        ZipFile.ExtractToDirectory(zip, destino);
     }
 
     static bool Vazia(string pasta) { return !Directory.EnumerateFileSystemEntries(pasta).Any(); }
@@ -320,7 +333,7 @@ class Instalacao
         {
             string arq = Path.Combine(tmp, "pyn" + (k++) + ".whl");
             BaixarConferido(w[0], w[1], arq, "o PyNite (PyPI)");
-            ZipFile.ExtractToDirectory(arq, novo);
+            Extrair(arq, novo);
         }
         if (!Directory.Exists(Path.Combine(novo, "Pynite"))) throw new InvalidDataException("pacote do PyNite sem a pasta Pynite");
         Apagar(Cfg.PastaPyn);
@@ -382,9 +395,11 @@ class Instalacao
         Directory.CreateDirectory(Cfg.Programas);
         try
         {
-            string zip = Path.Combine(tmp, "app.zip"), sha = Path.Combine(tmp, "app.sha256");
-            Baixar(Cfg.UrlApp + ".sha256", sha, "a conferência");
-            string shaApp = File.ReadAllText(sha).Trim().Split(' ')[0].ToLowerInvariant();
+            string zip = Path.Combine(tmp, "app.zip"), sig = Path.Combine(tmp, "app.sig");
+            try { Baixar(Cfg.UrlApp + ".sig", sig, "a assinatura"); }
+            catch (WebException) { throw new InvalidDataException(Assinatura.Erro("o pacote do OpenFriM não tem assinatura")); }
+            // SHA-256 autenticado pela assinatura (a chave privada só o mantenedor tem): o pacote baixado tem de bater
+            string shaApp = Assinatura.Conferir(File.ReadAllText(sig), Path.GetFileName(new Uri(Cfg.UrlApp).AbsolutePath));
             // o mesmo pacote já instalado nesta pasta não é baixado nem trocado de novo (pedido de 14/dez)
             bool mesmo = antes != null && string.Equals(antes, destino, StringComparison.OrdinalIgnoreCase)
                          && Cfg.EhOpenFriM(destino) && shaApp == PacoteInstalado();
@@ -773,6 +788,120 @@ class Janela : Form
             if (atualizar) Abrir();
         };
         w.RunWorkerAsync();
+    }
+}
+
+// Assinatura do pacote (formato de nucleo/seguranca/release.py): 4 linhas — cabeçalho, nome do arquivo, SHA-256,
+// assinatura Ed25519 (base64) das 3 primeiras linhas, cada uma com "\n"
+static class Assinatura
+{
+    public const string Cabecalho = "OpenFriM-assinatura-1";
+
+    public static string Erro(string motivo)
+    {
+        return motivo + " (versão não oficial ou corrompida). Nada foi instalado.";
+    }
+
+    public static string Conferir(string texto, string nome)
+    {
+        byte[] pub = null;
+        try { pub = Convert.FromBase64String(ChavePublica.Base64); } catch (FormatException) { }
+        if (pub == null || pub.Length != 32) throw new InvalidDataException(Erro("chave pública do OpenFriM não configurada neste instalador"));
+        string[] l = texto.Replace("\r\n", "\n").Split('\n');
+        if (texto.Length > 4096 || l.Length < 4 || l[0] != Cabecalho) throw new InvalidDataException(Erro("assinatura do pacote malformada"));
+        if (l[1] != nome) throw new InvalidDataException(Erro("a assinatura é de outro arquivo"));
+        if (l[2].Length != 64 || l[2].Any(c => !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f'))) throw new InvalidDataException(Erro("assinatura do pacote malformada"));
+        byte[] sig = null;
+        try { sig = Convert.FromBase64String(l[3].Trim()); } catch (FormatException) { }
+        byte[] msg = Encoding.ASCII.GetBytes(Cabecalho + "\n" + l[1] + "\n" + l[2] + "\n");
+        if (!Ed25519.Verificar(pub, msg, sig)) throw new InvalidDataException(Erro("a assinatura do pacote não confere com a chave do OpenFriM"));
+        return l[2];
+    }
+}
+
+// Verificação Ed25519 (RFC 8032, sem o cofator, como a OpenSSL) — a mesma conta de nucleo/seguranca/ed25519.py
+static class Ed25519
+{
+    static readonly BigInteger P = BigInteger.Pow(2, 255) - 19;
+    static readonly BigInteger L = BigInteger.Pow(2, 252) + BigInteger.Parse("27742317777372353535851937790883648493");
+    static readonly BigInteger D = Mod(-121665 * Inv(121666));
+    static readonly BigInteger I = BigInteger.ModPow(2, (P - 1) / 4, P);
+    static readonly BigInteger[] G;
+
+    static Ed25519()
+    {
+        BigInteger gy = Mod(4 * Inv(5));
+        G = Ponto(Rx(gy, 0), gy);
+    }
+
+    static BigInteger Mod(BigInteger a) { a %= P; return a.Sign < 0 ? a + P : a; }
+    static BigInteger Inv(BigInteger a) { return BigInteger.ModPow(Mod(a), P - 2, P); }
+    static BigInteger[] Ponto(BigInteger x, BigInteger y) { return new[] { x, y, BigInteger.One, Mod(x * y) }; }
+
+    static BigInteger Rx(BigInteger y, int sinal)              // -1 = não é ponto da curva
+    {
+        if (y >= P) return BigInteger.MinusOne;
+        BigInteger x2 = Mod((y * y - 1) * Inv(D * y * y + 1));
+        if (x2.IsZero) return sinal != 0 ? BigInteger.MinusOne : BigInteger.Zero;
+        BigInteger x = BigInteger.ModPow(x2, (P + 3) / 8, P);
+        if (!Mod(x * x - x2).IsZero) x = Mod(x * I);
+        if (!Mod(x * x - x2).IsZero) return BigInteger.MinusOne;
+        if ((x.IsEven ? 0 : 1) != sinal) x = P - x;
+        return x;
+    }
+
+    static BigInteger[] Somar(BigInteger[] a, BigInteger[] b)
+    {
+        BigInteger pa = Mod((a[1] - a[0]) * (b[1] - b[0])), pb = Mod((a[1] + a[0]) * (b[1] + b[0]));
+        BigInteger pc = Mod(2 * a[3] * b[3] * D), pd = Mod(2 * a[2] * b[2]);
+        BigInteger e = pb - pa, f = pd - pc, g = pd + pc, h = pb + pa;
+        return new[] { Mod(e * f), Mod(g * h), Mod(f * g), Mod(e * h) };
+    }
+
+    static BigInteger[] Mult(BigInteger s, BigInteger[] p)
+    {
+        BigInteger[] q = { BigInteger.Zero, BigInteger.One, BigInteger.One, BigInteger.Zero };
+        for (; s.Sign > 0; s >>= 1)
+        {
+            if (!s.IsEven) q = Somar(q, p);
+            p = Somar(p, p);
+        }
+        return q;
+    }
+
+    static BigInteger Num(byte[] b, int ini, int n)           // little-endian sem sinal
+    {
+        var t = new byte[n + 1];
+        Array.Copy(b, ini, t, 0, n);
+        return new BigInteger(t);
+    }
+
+    static BigInteger[] Descomprimir(byte[] b, int ini)
+    {
+        var t = new byte[33];
+        Array.Copy(b, ini, t, 0, 32);
+        int sinal = t[31] >> 7;
+        t[31] &= 0x7f;
+        BigInteger y = new BigInteger(t), x = Rx(y, sinal);
+        return x.Sign < 0 ? null : Ponto(x, y);
+    }
+
+    public static bool Verificar(byte[] pub, byte[] msg, byte[] sig)
+    {
+        if (pub == null || sig == null || msg == null || pub.Length != 32 || sig.Length != 64) return false;
+        BigInteger[] a = Descomprimir(pub, 0), r = Descomprimir(sig, 0);
+        if (a == null || r == null) return false;
+        BigInteger s = Num(sig, 32, 32);
+        if (s >= L) return false;
+        var buf = new byte[64 + msg.Length];
+        Array.Copy(sig, 0, buf, 0, 32);
+        Array.Copy(pub, 0, buf, 32, 32);
+        Array.Copy(msg, 0, buf, 64, msg.Length);
+        byte[] h;
+        using (var sha = SHA512.Create()) h = sha.ComputeHash(buf);
+        BigInteger k = Num(h, 0, 64) % L;
+        BigInteger[] e1 = Mult(s, G), e2 = Somar(r, Mult(k, a));
+        return Mod(e1[0] * e2[2] - e2[0] * e1[2]).IsZero && Mod(e1[1] * e2[2] - e2[1] * e1[2]).IsZero;
     }
 }
 

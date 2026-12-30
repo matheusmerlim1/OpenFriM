@@ -5,7 +5,8 @@ nucleo/relatorio_normas) — resumo por norma, tabelas e parecer — com cada va
 conteudo(...) monta os blocos (título, parágrafo, tabela, figura) uma vez; gerar(...) escreve nos formatos
 escolhidos (os da aba 7 Resultados › Salvar como): Word (.docx, ABNT, pelo mesmo _Doc da memória de cálculo),
 SMath Studio (.sm, pelo mesmo nucleo.smath.Relatorio) e Excel (.xlsx, pelo exportar_excel das Tabelas).
-Redação afirmativa; números com vírgula. Gráficos (matplotlib, sem tela): massa × razão máxima e razão por norma."""
+Redação afirmativa; números com vírgula. Gráficos (matplotlib, sem tela): massa × razão máxima, razão por norma e
+(29/dez) a maior tensão nas barras de cada variante, na ordem da faixa (nucleo/otimizacao/grafico)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -52,23 +53,25 @@ def tabela_resultados(resultados, variaveis, normas, fator):
     por = {v["chave"]: v for v in variaveis}
     chaves = list(resultados[0]["valores"]) if resultados else []
     cab = ["Variante"] + [por[k]["rotulo"] if k in por else k for k in chaves] + ["Massa (kg)"] \
-        + [f"Razão {n}" for n in normas] + ["Governa", f"Atende (≤ {br(fator, 2)})", "δmáx (mm)", "Reação máx. (kN)"]
+        + [f"Razão {n}" for n in normas] + ["Governa", f"Atende (≤ {br(fator, 2)})", "δmáx (mm)", "Reação máx. (kN)",
+                                              "σmáx (MPa)"]
     lin = []
     for r in resultados:
         g = r.get("governa")
         lin.append([r.get("nome", "")] + [valor(r["valores"].get(k)) for k in chaves] + [br(r.get("massa"), 1)]
                    + [br((r["normas"].get(n) or {}).get("razao")) for n in normas]
                    + [f"{g[1]} ({g[2]}, {g[0]})" if g else (r.get("erro") or "–"),
-                      "sim" if r.get("atende") else "não", br(r.get("desloc"), 2), br(r.get("reacao"), 1)])
+                      "sim" if r.get("atende") else "não", br(r.get("desloc"), 2), br(r.get("reacao"), 1),
+                      br(r.get("tensao"), 1)])
     return cab, lin
 
 
 def tabela_variacao(resultados, normas):
     base = resultados[0]
-    cab = ["Variante", "Massa", *[f"Razão {n}" for n in normas], "δmáx", "Reação máx."]
+    cab = ["Variante", "Massa", *[f"Razão {n}" for n in normas], "δmáx", "Reação máx.", "σmáx"]
     lin = []
     for r in resultados[1:]:
-        cs = ["massa", *[f"norma:{n}" for n in normas], "desloc", "reacao"]
+        cs = ["massa", *[f"norma:{n}" for n in normas], "desloc", "reacao", "tensao"]
         lin.append([r.get("nome", "")] + [f"{pct(x)} ({tendencia(x)})" if x is not None else "–"
                                           for x in (variacao(base, r, c) for c in cs)])
     return cab, lin
@@ -104,15 +107,17 @@ def conclusao(resultados, variaveis, normas, fator) -> list[str]:
         if a is not None and b is not None:
             out.append(f"Pela {n}, a razão máxima passa de {br(a)} para {br(b)} ({tendencia(b - a)}); governa a "
                        f"barra {r['normas'][n]['barra']} ({r['normas'][n]['secao']}).")
-    for c, nome, un, casas in (("desloc", "O maior deslocamento", "mm", 2), ("reacao", "A maior reação", "kN", 1)):
+    for c, nome, un, casas in (("desloc", "O maior deslocamento", "mm", 2), ("reacao", "A maior reação", "kN", 1),
+                               ("tensao", "A maior tensão normal nas barras", "MPa", 1)):
         if base.get(c) is not None and r.get(c) is not None:
             out.append(f"{nome} passa de {br(base[c], casas)} {un} para {br(r[c], casas)} {un} "
                        f"({pct(variacao(base, r, c))}).")
     return out
 
 
-def figuras(resultados, normas, fator, pasta) -> list[tuple[str, str]]:
-    """PNG dos gráficos: massa × razão máxima (ótimo em destaque) e razão máxima de cada norma por variante."""
+def figuras(resultados, normas, fator, pasta, valores_por_variavel: dict | None = None) -> list[tuple[str, str]]:
+    """PNG dos gráficos: massa × razão máxima (ótimo em destaque), razão máxima de cada norma por variante e a maior
+    tensão de cada variante na ordem da faixa."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     pasta = Path(pasta)
@@ -161,7 +166,38 @@ def figuras(resultados, normas, fator, pasta) -> list[tuple[str, str]]:
     a2 = pasta / "otimizada_razao_normas.png"
     fig.savefig(a2)
     out.append((str(a2), "Razão máxima por norma em cada variante (tracejado = fator pedido)"))
+    a3 = _figura_tensao(resultados, valores_por_variavel, k, pasta)
+    if a3:
+        out.append((a3, "Maior tensão normal nas barras em cada variante, na ordem da faixa (círculo = ótima)"))
     return out
+
+
+def _figura_tensao(resultados, valores_por_variavel, k, pasta) -> str | None:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from nucleo.otimizacao.grafico import serie
+    s = serie(resultados, "tensao", (), valores_por_variavel)
+    ys = s["linhas"][0][1]
+    if not any(y is not None for y in ys):
+        return None
+    fig = Figure(figsize=(7.5, 4.0), dpi=150)
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot(111)
+    xs = list(range(len(ys)))
+    ax.plot(xs, [float("nan") if y is None else y for y in ys], "-o", color="#1565c0", ms=4, lw=1.4)
+    for j, i in enumerate(s["idx"]):
+        if ys[j] is not None:
+            ax.scatter([j], [ys[j]], s=34, zorder=3, color="#2e7d32" if resultados[i].get("atende") else "#c62828")
+            if i == k:
+                ax.scatter([j], [ys[j]], s=220, facecolors="none", edgecolors="#1565c0", linewidths=2, zorder=4)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(s["x"], rotation=90 if len(xs) > 8 else 0, fontsize=7)
+    ax.set_ylabel("Tensão normal máx. (MPa)")
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    a = Path(pasta) / "otimizada_tensao.png"
+    fig.savefig(a)
+    return str(a)
 
 
 def conteudo(resultados, variaveis, normas, fator, faixas_txt: dict | None = None, modelo: str = "",
@@ -183,7 +219,8 @@ def conteudo(resultados, variaveis, normas, fator, faixas_txt: dict | None = Non
     b.append(("par", "Cada variante é uma cópia do modelo com os valores indicados, analisada em 1ª ordem com as "
                      "combinações de cada norma. A variante atende quando a maior razão de todas as barras é menor "
                      f"ou igual a {br(fator, 2)} em todas as normas. A variante ótima é a de menor massa entre as que "
-                     "atendem. Deslocamento e reação são os maiores das combinações verificadas."))
+                     "atendem. Deslocamento, reação e tensão normal (|P|/A + |M3|/S33 + |M2|/S22) são os maiores das "
+                     "combinações verificadas."))
     b.append(("titulo", "4 Resultados", 1))
     cab, lin = tabela_resultados(resultados, variaveis, normas, fator)
     b.append(("tabela", "Resultados de cada variante", cab, lin))
@@ -247,12 +284,13 @@ def _excel(blocos, arq: Path) -> Path:
 
 
 def gerar(saidas: dict, resultados, variaveis, normas, fator, faixas_txt: dict | None = None,
-          modelo: str = "") -> dict:
+          modelo: str = "", valores_por_variavel: dict | None = None) -> dict:
     """saidas = {"word"|"smath"|"excel": caminho} → {formato: arquivo gerado}. Figuras ao lado (pasta imagens)."""
     if not saidas:
         return {}
     pasta = Path(next(iter(saidas.values()))).parent
-    figs = figuras(resultados, normas, fator, pasta / "imagens") if {"word", "smath"} & set(saidas) else []
+    figs = figuras(resultados, normas, fator, pasta / "imagens", valores_por_variavel) \
+        if {"word", "smath"} & set(saidas) else []
     blocos = conteudo(resultados, variaveis, normas, fator, faixas_txt, modelo, figs)
     escrever = {"word": _word, "smath": _smath, "excel": _excel}
     out = {}

@@ -123,10 +123,12 @@ def splu(A, **kw):
     d = _escolher()
     try:
         return LU(d.rodar(lambda: _splu(A, **kw)), d)
-    except (MemoryError, RuntimeError) as e:
+    except (MemoryError, RuntimeError, SystemError) as e:
         if isinstance(e, RuntimeError) and "MALLOC" not in str(e).upper():
             raise                                       # pivô nulo (singular): quem chama decide
-        raise SemMemoria(A.shape[0]) from e
+        if isinstance(e, SystemError) and "gstrf" not in str(e):
+            raise
+        raise SemMemoria(A.shape[0]) from e             # r65: "malloc fails for local dworkptr[]" → SystemError
     finally:
         with _trava:
             d.ocupada -= 1
@@ -135,7 +137,9 @@ def splu(A, **kw):
 class SemMemoria(MemoryError):
     """Falta de memória na fatoração, com texto claro (tempo-57): o SuperLU acusava MemoryError sem texto
     ("malloc fails for local dworkptr[]" só no console) ou RuntimeError "SUPERLU_MALLOC fails …", que passava por
-    pivô nulo e caía na outra ordem (mais memória). O SuperLU não devolve o que reservou antes de falhar: não se
+    pivô nulo e caía na outra ordem (mais memória). Tempo r65: a falta de memória no dworkptr também volta do SciPy
+    como SystemError "gstrf was called with invalid arguments" (galpão em cascas, 1/3 da RAM) — era um erro sem
+    explicação para o usuário. O SuperLU não devolve o que reservou antes de falhar: não se
     tenta de novo no mesmo processo."""
 
     def __init__(self, n: int):

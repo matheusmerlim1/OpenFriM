@@ -1,0 +1,8 @@
+{
+ "modelos": {
+  "{}: chamada de {} cruza outra peça ou o nó": "{0}: la llamada de {1} cruza otra pieza o el nudo",
+  "{}: seta de {} a menos de {} mm de nó, canto, ângulo ou outra seta": "{0}: flecha de {1} a menos de {2} mm de un nudo, esquina, ángulo u otra flecha",
+  "{}: texto {} ({}) sobre uma linha": "{0}: texto {1} ({2}) sobre una línea",
+  "folha {} {}: linha da peça {} dentro da peça {}": "hoja {0} {1}: línea de la pieza {2} dentro de la pieza {3}"
+ }
+}

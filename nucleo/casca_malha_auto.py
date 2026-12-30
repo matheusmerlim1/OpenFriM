@@ -23,8 +23,20 @@ import sys
 MB_POR_GDL = 0.0036
 MB_BASE = 300.0
 # o SuperLU RESERVA (commit) além do que toca: no Job Object com teto (limitador de 1/3 da RAM) a memória
-# reservada chega a ~1,35× a física (galpão (2,2): 3,9 GB × 2,9 GB) → usa até 65 % do teto
-FOLGA = 0.65
+# reservada chega a ~1,35× a física (galpão (2,2): 3,9 GB × 2,9 GB). Casca-4 (29/dez): no modelo de 28 tubos de
+# 2 mm (119 mil GDL, teto de 1,5 GB) a 1ª ordem deixava 1,06 GB reservados (a LU fica no molde para as outras
+# combinações) para 0,64 GB estimados a mais — 1,65× — e a verificação ainda guarda as K dos elementos para os
+# esforços integrados → usa até 55 % do teto (1,8×)
+FOLGA = 0.55                                  # (antiga, da memória física; fica para o histórico e os testes)
+# Casca-4 (29/dez, achado do tempo-65): sob teto (Job Object do limitador) o que conta é a memória RESERVADA pelo
+# SuperLU, que se adapta ao teto e não à física. Teto mínimo em que a 1ª ordem em cascas roda (orçamento sem
+# ajuste da malha, medido): modelo de 28 tubos de 2 mm, 211 mil GDL — falha com 1,94 GB, roda com 2,09 GB
+# (≈ 8,1 kB/GDL acima de 300 MB; a estimativa física dizia que cabia em 1,94); galpão sintético 1 × 2, 243 mil GDL
+# — falha com 1,42, roda com 1,94 (4,6–6,7 kB/GDL); galpão 2 × 4, 942 mil GDL — falha com 4,07 GB (> 4 kB/GDL).
+# → reservada = 300 MB + 9 kB por GDL, comparada com 85 % do orçamento (o resto: K dos elementos na verificação)
+MB_RES_POR_GDL = 0.009
+MB_RES_BASE = 300.0
+FOLGA_RES = 0.85
 FATORES = (1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0, 64.0, 128.0, 256.0)
 N_MIN = (4, 2)                                # elementos ao longo da barra: 4; se nem assim couber, 2
 
@@ -38,7 +50,13 @@ def orcamento_mb() -> float:
 
 
 def mb_estimado(gdl: int) -> float:
+    """Memória FÍSICA estimada da 1ª ordem (pico do conjunto de trabalho)."""
     return MB_BASE + MB_POR_GDL * gdl
+
+
+def mb_reservado(gdl: int) -> float:
+    """Memória RESERVADA de que a 1ª ordem precisa para rodar sob teto — a que decide a malha (casca-4)."""
+    return MB_RES_BASE + MB_RES_POR_GDL * gdl
 
 
 def uso_processo_mb() -> float:
@@ -83,8 +101,8 @@ def tamanho(t0: float, L: float, fator: float, n_min: int) -> float:
     return min(t0 * fator, max(t0, L / n_min))
 
 
-def _barras(m) -> list:
-    """[(seção, L, automática, nº de juntas no meio)] das barras que viram cascas."""
+def _barras(m, so=None) -> list:
+    """[(seção, L, automática, nº de juntas no meio)] das barras que viram cascas (so = só essas: modo inteligente)."""
     import numpy as np
 
     from . import casca_conversao as CV
@@ -95,7 +113,7 @@ def _barras(m) -> list:
     out = []
     for f, b in m.barras.items():
         a = aj.get(str(f)) or {}
-        if a.get("barra"):
+        if a.get("barra") or (so is not None and f not in so):
             continue
         s = m.secoes.get(b.get("secao")) or {}
         L = float(np.linalg.norm(np.asarray(m.juntas[b["j"]], float) - np.asarray(m.juntas[b["i"]], float)))
@@ -127,9 +145,10 @@ def contar(m, fator: float = 1.0, n_min: int = 4, barras=None) -> tuple[int, int
     return nc, nn
 
 
-def ajuste(m, orcamento: float | None = None) -> dict:
-    """Fator do tamanho automático que cabe no orçamento (MB; None = orcamento_mb())."""
-    barras = _barras(m)
+def ajuste(m, orcamento: float | None = None, so=None) -> dict:
+    """Fator do tamanho automático que cabe no orçamento (MB; None = orcamento_mb()); so = só essas barras viram casca
+    (casca-5, inteligente: o resto fica barra e não pesa na malha)."""
+    barras = _barras(m, so)
     nos_base = len(m.juntas) + sum(len((a or {}).get("nos", ())) for a in m.areas.values())
     orc = orcamento_mb() if orcamento is None else float(orcamento)
     uso = uso_processo_mb()
@@ -143,9 +162,10 @@ def ajuste(m, orcamento: float | None = None) -> dict:
             if pedido is None:
                 pedido = nc
             gdl = 6 * (nn + nos_base)
-            mb = mb_estimado(gdl)
+            mb = mb_reservado(gdl)
             info = {"fator": fator, "n_min": n_min, "cascas": nc, "cascas_pedido": pedido, "gdl": gdl, "mb": mb,
-                    "orcamento": orc, "cabe": mb_a_mais(mb, uso) <= FOLGA * orc, "ajustada": fator > 1.0}
+                    "mb_fisica": mb_estimado(gdl), "orcamento": orc,
+                    "cabe": mb_a_mais(mb, uso) <= FOLGA_RES * orc, "ajustada": fator > 1.0}
             if info["cabe"]:
                 return info
             if fator > 1.0 and nc == anterior:          # nada mais engrossa (todas no mínimo)

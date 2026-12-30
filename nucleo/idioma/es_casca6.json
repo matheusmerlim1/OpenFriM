@@ -1,0 +1,16 @@
+{
+ "exato": {
+  "Maior tensão de von Mises (pior face, no centro dos elementos) das cascas de cada ligação — trecho de cada barra junto do nó que virou casca. A tensão local inclui a concentração na ligação; a verificação das barras pela norma segue pelos esforços.": "Mayor tensión de von Mises (peor cara, en el centro de los elementos) de las cáscaras de cada unión — tramo de cada barra junto al nudo que se volvió cáscara. La tensión local incluye la concentración en la unión; la verificación de las barras por la norma sigue por los esfuerzos.",
+  "σvm máx. (MPa)": "σvm máx. (MPa)",
+  "Elementos": "Elementos",
+  "Máx. ligações em casca": "Máx. uniones en cáscara",
+  "todas": "todas",
+  "No automático, no máximo este número de ligações vira casca: se o modelo tem mais, entram as de maior razão de tensão na 1ª passada em barras (o log diz quais). Todas = sem teto (treliça densa fica lenta).": "En automático, como máximo este número de uniones pasa a cáscara: si el modelo tiene más, entran las de mayor razón de tensión en la 1.ª pasada en barras (el registro dice cuáles). Todas = sin tope (una celosía densa se vuelve lenta).",
+  "o máximo de ligações em casca não pode ser negativo": "el máximo de uniones en cáscara no puede ser negativo"
+ },
+ "modelos": {
+  "chapa {}: {} barra(s) sob ela em casca": "chapa {0}: {1} barra(s) debajo de ella como cáscara",
+  "Inteligente: {} de {} ligações em casca — as de maior razão de tensão na 1ª passada em barras (máximo {}): {}": "Inteligente: {0} de {1} uniones en cáscara — las de mayor razón de tensión en la 1.ª pasada en barras (máximo {2}): {3}",
+  "junta {}: razão {} (barra {})": "nudo {0}: razón {1} (barra {2})"
+ }
+}

@@ -271,11 +271,14 @@ TIPOS = {"comprimento": _comprimento, "altura": _altura, "largura": _largura, "p
 
 def _especificos() -> dict:
     """Tipos específicos de cada ferramenta (23/dez): concreto, laje, sapata, cargas pré-estabelecidas…"""
-    from interface import (dica_campo_andaime, dica_campo_concreto, dica_campo_laje, dica_campo_perfil,
-                           dica_cena_cargas_pre, dica_cena_sapata)
+    from interface import (dica_campo_andaime, dica_campo_base, dica_campo_casca, dica_campo_casca2,
+                           dica_campo_casca5, dica_campo_casca5b, dica_campo_casca6,
+                           dica_campo_concreto, dica_campo_laje, dica_campo_perfil, dica_cena_cargas_pre,
+                           dica_cena_sapata)
     d = {}
     for m in (dica_campo_concreto, dica_campo_laje, dica_cena_sapata, dica_cena_cargas_pre, dica_campo_perfil,
-              dica_campo_andaime):
+              dica_campo_andaime, dica_campo_casca, dica_campo_casca2, dica_campo_casca5,
+              dica_campo_casca5b, dica_campo_casca6, dica_campo_base):
         d.update(m.TIPOS)
     return d
 

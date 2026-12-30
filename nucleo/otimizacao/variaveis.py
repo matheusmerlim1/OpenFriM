@@ -7,6 +7,9 @@
   que está preso vão junto — trelica_cargas / trelica_acompanhar).
 - Membro estrutural com grupos (nucleo/esboco_modelo/membro_grupos): o perfil do membro.
 - As demais barras: uma variável por seção em uso (todas as barras dessa seção trocam de perfil, no mesmo material).
+- Esboço (29/dez, nucleo/otimizacao/esboco_var): largura/profundidade/altura de cada esboço com membros e as cotas
+  de comando que tocam membros — refazem o modelo pelo esboço (nós, barras, cargas e apoios vão junto). Entram
+  primeiro na lista e são aplicadas antes das outras (a geometria antes dos perfis).
 
 descobrir(m) → [variável]; aplicar(m, variaveis, valores) muda o modelo dado (use numa CÓPIA: copiar(m));
 massa(m) → kg (γ do material × área × comprimento). Sem Qt."""
@@ -62,10 +65,15 @@ def _perfil_da_secao(m, sec: str) -> str:
     return str(s.get("Perfil") or sec)
 
 
+def _area(m, sec: str) -> float:
+    return float((m.secoes.get(sec) or {}).get("Area", 0) or 0)
+
+
 def descobrir(m) -> list[dict]:
     """[{"chave", "tipo": "perfil"|"cota", "rotulo", "grupo", "atual", "unidade", "alvo", "barras"}] na ordem:
     treliças/torres, membros, seções soltas."""
-    out, usadas = [], set()
+    from nucleo.otimizacao.esboco_var import descobrir as do_esboco
+    out, usadas = do_esboco(m), set()
     for t in T3.lista(esboco_do_modelo(m)):
         if t.get("tipo") not in PAPEIS:
             continue
@@ -93,7 +101,7 @@ def descobrir(m) -> list[dict]:
         usadas |= set(fs)
         sec = m.barras[fs[0]]["secao"]
         out.append({"chave": f"membro:{mb['nome']}", "tipo": "perfil", "rotulo": f"{mb['nome']} ({len(fs)} barras)",
-                    "grupo": "Membros", "atual": _perfil_da_secao(m, sec), "unidade": "",
+                    "grupo": "Membros", "atual": _perfil_da_secao(m, sec), "unidade": "", "area": _area(m, sec),
                     "alvo": ("membro", mb["nome"]), "barras": fs})
     por_secao: dict = {}
     for f, b in m.barras.items():
@@ -103,7 +111,7 @@ def descobrir(m) -> list[dict]:
         fs = por_secao[sec]
         out.append({"chave": f"secao:{sec}", "tipo": "perfil", "rotulo": f"Seção {sec} ({len(fs)} barra"
                     f"{'s' if len(fs) != 1 else ''})", "grupo": "Seções", "atual": _perfil_da_secao(m, sec),
-                    "unidade": "", "alvo": ("secao", sec), "barras": fs})
+                    "unidade": "", "alvo": ("secao", sec), "barras": fs, "area": _area(m, sec)})
     return out
 
 
@@ -142,12 +150,24 @@ def aplicar(m, variaveis: list[dict], valores: dict, forcar: bool = False) -> li
     avisos = []
     por_chave = {v["chave"]: v for v in variaveis}
     trel: dict = {}
-    for ch, val in valores.items():
-        v = por_chave.get(ch)
+    esb = [k for k in valores if (por_chave.get(k) or {}).get("alvo", ("",))[0].startswith("esboco")]
+    for ch in esb + [k for k in valores if k not in esb]:          # a geometria do esboço antes dos perfis
+        val, v = valores[ch], por_chave.get(ch)
         if v is None or val is None or (val == v["atual"] and not forcar):
             continue
         alvo = v["alvo"]
-        if alvo[0] == "trelica":
+        if alvo[0].startswith("esboco"):
+            from nucleo.otimizacao import esboco_var as EV
+            atual = EV.valor_no_modelo(m, v)
+            if atual is not None and abs(atual - float(val)) <= 1e-6:
+                continue
+            try:
+                avisos += EV.aplicar(m, v, val)
+            except ValueError as e:
+                avisos.append(f"{v['rotulo']}: {e}")
+                if not forcar:
+                    raise
+        elif alvo[0] == "trelica":
             t = next((x for x in T3.lista(esboco_do_modelo(m)) if x["nome"] == alvo[1]), None)
             if not forcar or t is None or t.get(alvo[2]) != val:
                 trel.setdefault(alvo[1], {})[alvo[2]] = val

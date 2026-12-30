@@ -166,8 +166,6 @@ def cargas_aplicadas(s: "SAP", padroes: list[str]) -> dict[str, list[dict]]:
     por elemento) e a carga nos nós é o resto do equilíbrio (−reação + forças dos elementos no nó). Conferido no
     SAP2000 26 (modelo real: vento W0DEC/W45DEC e DEAD com peso de chapas).
     Devolve as tabelas sintéticas "@CARGAS GERADAS - BARRAS" e "@CARGAS GERADAS - NOS" (N, mm)."""
-    import collections
-    import numpy as np
     from System import Array, Boolean, Double, String
     m, S = s.m, s.S
     m.SetModelIsLocked(False)
@@ -189,35 +187,8 @@ def cargas_aplicadas(s: "SAP", padroes: list[str]) -> dict[str, list[dict]]:
     dt.SetLoadCombinationsSelectedForDisplay(Array[String]([]))
     dt.SetLoadCasesSelectedForDisplay(Array[String](list(casos)))
     R, F, J = s.tabela("JOINT REACTIONS"), s.tabela("ELEMENT FORCES - FRAMES"), s.tabela("ELEMENT JOINT FORCES - FRAMES")
-    barras, nos = [], []
-    grupos = collections.defaultdict(list)
-    for r in F:
-        if r.get("OutputCase") in casos:
-            grupos[(r["OutputCase"], r["Frame"], r.get("FrameElem", ""))].append(r)
-    for (c, f, _), rs in grupos.items():
-        rs.sort(key=lambda r: r["Station"])
-        x = np.array([r["Station"] for r in rs], float)
-        if len(x) < 2 or x[-1] - x[0] < 1e-9:
-            continue
-        for comp in ("P", "V2", "V3"):
-            V = np.array([r.get(comp, 0.0) for r in rs], float)
-            g = min(2, len(x) - 1)
-            cf = np.polyfit(x - x[0], V, g)                   # V(x) → q(x) = −V'(x)
-            dv = np.polyder(cf)
-            q0, q1 = -np.polyval(dv, 0.0), -np.polyval(dv, x[-1] - x[0])
-            if max(abs(q0), abs(q1)) > 1e-9:
-                barras.append({"LoadPat": casos[c], "Frame": f, "Comp": comp, "X0": x[0], "X1": x[-1], "Q0": q0, "Q1": q1})
-    soma = collections.defaultdict(lambda: np.zeros(6))
-    for r in R:
-        if r.get("OutputCase") in casos:
-            soma[(r["OutputCase"], r["Joint"])] -= [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")]
-    for r in J:
-        if r.get("OutputCase") in casos:
-            soma[(r["OutputCase"], r["Joint"])] += [r[k] for k in ("F1", "F2", "F3", "M1", "M2", "M3")]
-    for (c, j), v in soma.items():
-        if np.abs(v[:3]).max() > 1e-3 or np.abs(v[3:]).max() > 1e-1:      # N e N·mm: resto numérico fora
-            nos.append({"LoadPat": casos[c], "Joint": j, **dict(zip(("F1", "F2", "F3", "M1", "M2", "M3"), v.tolist()))})
-    return {"@CARGAS GERADAS - BARRAS": barras, "@CARGAS GERADAS - NOS": nos}
+    from nucleo import sap_cargas_geradas as CG            # r63: as mesmas contas, sem os invólucros do polyfit
+    return {"@CARGAS GERADAS - BARRAS": CG.barras(casos, F), "@CARGAS GERADAS - NOS": CG.nos(casos, R, J)}
 
 
 def padroes_automaticos(T: dict) -> list[str]:

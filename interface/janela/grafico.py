@@ -142,6 +142,8 @@ class GraficoMixin:
         if not rot_p:
             return []
         meios = np.asarray(pts, float)[g["elementos"]].mean(axis=1)
+        if not len(meios) or not len(msk):                # r49: modelo em CASCAS sem elemento de barra — o rótulo
+            return list(range(len(rot_p)))                # não é de barra (argmin de sequência vazia derrubava a vista)
         out = []
         for k, q in enumerate(rot_p):
             e = int(np.argmin(np.linalg.norm(meios - np.asarray(q, float), axis=1)))

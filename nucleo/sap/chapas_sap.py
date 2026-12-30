@@ -63,26 +63,43 @@ def malhas_areas(m, tamanho: float, tipo_de) -> tuple[dict, set]:
     {área: {"pts": (n, 3) coordenadas SAP, "elem": [(a, b, c, d)]}} das áreas com rigidez, e as juntas do modelo
     que viraram nó de alguma malha (entram na análise como ligadas)."""
     from nucleo.casca_config import tamanho_area
-    out, usadas = {}, set()
+    from nucleo.casca_controle import Campo, listar
+    from nucleo.casca_forma import dividir, forma_area
+    from nucleo.casca_config import tolerancia
+    out, usadas, com_ctrl, tol_uniao = {}, set(), bool(listar(m)), tolerancia(m)
     for k, a in sorted(m.areas.items()):
         if tipo_de(a) not in AR.COM_RIGIDEZ:
             continue
         P = AR.cantos(m, k)
         if a.get("perfil"):                    # casca de perfil (nucleo/casca_conversao): já é o elemento da malha
-            out[k] = {"pts": P, "elem": [(0, 1, 2, 3)]}
+            out[k] = {"pts": P, "elem": [(0, 1, 2, 3) if len(P) == 4 else (0, 1, 2, 2)]}   # casca-6: triângulo
             continue
         c, e1, e2, e3 = AR.plano(P)
         B = np.array([e1, e2]).T
         furos = [np.asarray(f, float) for f in a.get("furos", []) or []]
         linhas, pontos, juntas = _no_plano(m, P, c, e3, furos)
+        linhas += [(np.asarray(p0, float), np.asarray(p1, float)) for p0, p1 in a.get("linhas_casca") or ()]  # casca-5
         usadas |= set(juntas)
         tam = tamanho_area(m, k, a, tamanho)               # tamanho próprio da chapa (controle de malha)
-        if len(P) == 4 and not furos and not pontos and not _barra_por_dentro(linhas, P, c, B, furos):
-            pts, elem = AR.malha(P, tam)
+        forma = forma_area(m, k)                           # casca-4: quadriláteros / triângulos / misto
+        campo = Campo(m, tam) if com_ctrl else None          # casca-4: controle de malha (nucleo.casca_controle)
+        campo = campo if campo and campo.alcanca(P) else None
+        simples = not furos and not pontos and not _barra_por_dentro(linhas, P, c, B, furos) and campo is None
+        if simples and (len(P) == 4 or _triangulo_cabe(P, tam)):
+            pts, elem = AR.malha(P, tam)        # casca-4: triângulo que cabe no tamanho = 1 elemento, como o SAP2000
+            if forma == "tri":
+                elem = dividir(pts, elem)
         else:
-            pts, elem, _ = malha_3d(P, furos, linhas, pontos, tam)
+            pts, elem, _ = malha_3d(P, furos, linhas, pontos, tam, tol=min(0.5, tol_uniao), forma=forma, campo=campo)
         out[k] = {"pts": np.asarray(pts, float), "elem": [tuple(int(i) for i in e) for e in elem]}
     return out, usadas
+
+
+def _triangulo_cabe(P, tam: float) -> bool:
+    """Área de 3 nós com os 3 lados ≤ tamanho do elemento: o SAP2000 26 não a divide (Maximum Size) — fica UM
+    elemento triangular (a placa DKT do Shell-Thin, casca_dkq). Antes virava 3 quadriláteros (malha_3d) e a placa
+    apoiada em triângulos saía 0,9 % mais flexível que no SAP2000 (bateria_sap_casca4 "tri_s")."""
+    return len(P) == 3 and all(np.linalg.norm(P[(i + 1) % 3] - P[i]) <= tam * (1 + 1e-9) for i in range(3))
 
 
 def pontos_nas_barras(m, malhas: dict, tol: float = TOL) -> dict:

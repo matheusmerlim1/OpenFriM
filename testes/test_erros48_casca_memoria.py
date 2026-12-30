@@ -14,7 +14,7 @@ def test_processo_cheio_ainda_cabe_uma_malha_pequena(monkeypatch):
     aj = A.ajuste(m, 400.0)                                  # 0,4 GB livres: sobra para ~20 cascas
     assert aj["cabe"] and aj["fator"] == 1.0
     monkeypatch.setattr(A, "uso_processo_mb", lambda: 0.0)   # processo vazio: a base de 300 MB inteira conta
-    assert not A.ajuste(m, 400.0)["cabe"]                     # 300 MB > 65 % de 400 MB
+    assert not A.ajuste(m, 300.0)["cabe"]       # casca-4: reservada 300 MB + 9 kB/GDL > 85 % de 300 MB
 
 
 def test_a_mais_desconta_no_maximo_a_base():

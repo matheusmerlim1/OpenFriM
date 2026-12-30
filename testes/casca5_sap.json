@@ -1,0 +1,45 @@
+{
+ "chapa_vigas": {
+  "OF": {
+   "U_centro": -1.639777175042109,
+   "U_mesa": -0.2511223403491892,
+   "no_mesa": 390,
+   "Umax": 1.639777175042109,
+   "R": [
+    -3.1619489249123944e-09,
+    -2.7389432943891734e-09,
+    12000.000000017619
+   ]
+  },
+  "SAP": {
+   "U_centro": -1.668333,
+   "U_mesa": -0.254584,
+   "no_mesa": 390,
+   "Umax": 1.668383,
+   "R": [
+    0.0,
+    1.1368683772161603e-13,
+    12000.0
+   ],
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  }
+ },
+ "portico_u_misto": {
+  "SAP": {
+   "U1_topo": 4.556216,
+   "U3_mf_esq": -4.824012,
+   "U3_mf_dir": -3.56776,
+   "Umax": 7.853641,
+   "R": [
+    -5000.0,
+    1.9999999999999967e-08,
+    60000.0
+   ],
+   "LOG": [
+    "USING THE ADVANCED SOLVER (PROVIDES LIMITED INSTABILITY INFORMATION)"
+   ]
+  }
+ }
+}

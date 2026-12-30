@@ -5,9 +5,11 @@ conteúdo num arquivo só ~10 ms). O relatório do andaime do usuário simulado 
 arquivos (.pkl + .png) e a 2ª geração, noutro processo, levava ~12 s só para abri-los (a 3ª, 1,3 s). Agora as
 figuras novas de um relatório vão para UM arquivo ``pacote-<pid>-<ns>.ofp`` na pasta do tipo.
 
-Formato: ``OFPAC1\\0\\0`` | os bytes de cada parte, em sequência | índice (pickle {chave: ((início, tamanho), …)}) |
-início do índice (8 bytes, little-endian) | ``OFPACFIM``. Gravado como .tmp e renomeado no fim (quem lê nunca vê um
-pacote pela metade; um .tmp largado por queda do programa não é lido e sai na poda do cache).
+Formato: ``OFPAC2\\0\\0`` | os bytes de cada parte, em sequência | índice (pickle {chave: ((início, tamanho), …)}) |
+início do índice (8 bytes, little-endian) | ``OFPACFIM``. r64: o índice e cada parte levam o selo HMAC local
+(seguranca/selo) — pacote de outra máquina ou adulterado não chega ao pickle (é ignorado: a figura é refeita).
+Gravado como .tmp e renomeado no fim (quem lê nunca vê um pacote pela metade; um .tmp largado por queda do
+programa não é lido e sai na poda do cache).
 
 Leitura: o índice de todos os pacotes da pasta é lido 1× por processo (esquecer() faz reler — início de cada
 relatório, para ver os de outros processos); o mais novo vence se a mesma chave estiver em dois."""
@@ -20,9 +22,12 @@ import threading
 import time
 from pathlib import Path
 
-CABECA = b"OFPAC1\0\0"
+from .seguranca import selo
+
+CABECA = b"OFPAC2\0\0"
 FIM = b"OFPACFIM"
 EXT = ".ofp"
+MAX_PARTE = 1 << 30               # 1 GB: posição absurda num índice = pacote ruim
 
 _trava = threading.Lock()
 _indices: dict = {}               # pasta (str) → {chave: (arquivo, ((início, tamanho), …))}
@@ -78,6 +83,7 @@ class Escritor:
                     self._pos = len(CABECA)
                 pos = []
                 for x in p:
+                    x = selo.selar(x)
                     self._f.write(x)
                     pos.append((self._pos, len(x)))
                     self._pos += len(x)
@@ -104,7 +110,7 @@ class Escritor:
                 self._falhou()
                 return None
             try:
-                ind = pickle.dumps(self.indice, protocol=5)
+                ind = selo.selar(pickle.dumps(self.indice, protocol=5))
                 self._f.write(ind)
                 self._f.write(struct.pack("<Q", self._pos))
                 self._f.write(FIM)
@@ -136,7 +142,10 @@ def ler_indice(arq) -> dict | None:
             if ini < len(CABECA) or tam <= 0:
                 return None
             f.seek(ini)
-            ind = pickle.loads(f.read(tam))
+            dados = selo.abrir(f.read(tam))
+            if dados is None:
+                return None
+            ind = pickle.loads(dados)
         return ind if isinstance(ind, dict) else None
     except (OSError, pickle.PickleError, EOFError, ValueError, struct.error, TypeError, AttributeError,
             ImportError, IndexError):
@@ -189,8 +198,8 @@ def ler(pasta, ch) -> tuple | None:
             out = []
             for ini, n in e[1]:
                 f.seek(ini)
-                x = f.read(n)
-                if len(x) != n:
+                x = selo.abrir(f.read(n)) if n <= MAX_PARTE else None
+                if x is None:
                     return None
                 out.append(x)
         _tocar(e[0])

@@ -73,7 +73,9 @@ def forcas_nas_pontas(proj, rod, passo=-1) -> list[dict]:
     out = []
     for f in sorted(proj.sap.barras):
         b = proj.sap.barras[f]
-        info = mapa["barras"][f]
+        info = mapa["barras"].get(f)
+        if info is None:                               # r49: modelo em CASCAS — a barra virou cascas (Tabelas dava
+            continue                                   # KeyError e não abria)
         ths = theta_elementos(info)
         els = info["elementos"]
         for junta, e, o, th in ((b["i"], els[0], 0, ths[0]), (b["j"], els[-1], 6, ths[-1])):

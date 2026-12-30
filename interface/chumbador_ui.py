@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout)
 
 from interface import chumbador_solda_ui as SU
+from interface.chumbador_base_ui import BaseChumbadorMixin
 from interface.chumbador_desenho import DesenhoChumbador
 from interface.chumbador_ligacao_ui import LigacaoChumbadorMixin
 from interface.esboco.paineis import _spin, estreitar
@@ -58,7 +59,7 @@ def _combo_produtos(atual) -> QComboBox:
     return w
 
 
-class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
+class DialogoChumbador(BaseChumbadorMixin, LigacaoChumbadorMixin, QDialog):
     """Dados do chumbador; valores() devolve o dicionário de nucleo/chumbadores (campos de D.PADRAO)."""
 
     def __init__(self, pai=None, dados: dict | None = None):
@@ -185,6 +186,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
                                  "combinações de serviço (ASD) e 1,0 nas já majoradas.")
         f2.addRow("Fator das reações:", self.sp_fator)
         SU.criar(self, f1, f2, d)
+        self._linhas_base(f2, d)                                # tp, placa B × L, "Base sobre" (29/dez)
         self.desenho = DesenhoChumbador()                       # planta + corte, refeito a cada mudança
         f2.addRow(self.desenho)
         h.addWidget(g2)
@@ -217,6 +219,8 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         SU.conectar(self, self._atualizar)
         self._ligacao(False)
         self._produto()
+        from interface.dica_campos import instalar
+        instalar(self)                                          # balões animados dos campos (29/dez)
 
     def _ligacao(self, trocou: bool):
         """Mostra os campos da placa, do ressalto ou da laje; ao trocar para ressalto/laje, o tipo passa a
@@ -243,6 +247,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
         if sold and trocou and not self._prod():
             self.cb_tipo.setCurrentIndex(self.cb_tipo.findData("pre"))
         self.f1.setRowVisible(self.ck_graute, not sold and not self._prod())
+        self._base_visivel(lig)
         self._atualizar()
 
     def _encher_d(self, produto: str | None, atual: str):
@@ -319,7 +324,7 @@ class DialogoChumbador(LigacaoChumbadorMixin, QDialog):
                 "bx": self.sp_bx.value(), "by": self.sp_by.value(), "hp": self.sp_hp.value(),
                 "ex": self.sp_ex.value(), "ey": self.sp_ey.value(), "grupo": self.ed_grupo.text().strip(),
                 "laje": self.sp_laje.value(), "ponta": self.cb_ponta.currentData(), "eh": self.sp_eh.value() or None,
-                **SU.valores(self)}
+                **SU.valores(self), **self.valores_base()}
 
     def _atualizar(self):
         """Liga o Np só no pós-instalado; mostra a hef do produto e os avisos de geometria (genérico: mínimos do

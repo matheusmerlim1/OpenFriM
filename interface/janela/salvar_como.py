@@ -141,7 +141,7 @@ def botao_relatorio(j, p, c):
                        "Excel, SAP2000…); a seta abre Salvar resultados como")
     menu = [c("salvar_como", "Salvar resultados como…", lambda: salvar_como(j),
               "Escolher os formatos: Word, SMath Studio, PowerPoint, Excel (tabelas), SAP2000, memória do andaime")]
-    menu += [c("relatorio", f"Só {FORMATOS[k]}…", lambda k=k: salvar(j, [k]), f"Salvar só em {FORMATOS[k]}")
+    menu += [c("rel_" + k, f"Só {FORMATOS[k]}…", lambda k=k: salvar(j, [k]), f"Salvar só em {FORMATOS[k]}")
              for k in FORMATOS]
     j.bt_relatorio = p.grande(j.ac_relatorio, menu)
     return j.bt_relatorio

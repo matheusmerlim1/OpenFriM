@@ -118,15 +118,19 @@ def _texto(caminho) -> str:
     pelo Bloco de Notas/Excel não era reconhecida e a 1ª tabela sumia); arquivo que não é UTF-8 válido (gravado em
     ANSI, Windows-1252) é lido nessa codificação — antes os acentos viravam "\ufffd" (nome de seção, grupo, combinação
     "Seção" → "Se\ufffd\ufffdo") e iam assim para o arquivo salvo."""
-    dados = Path(caminho).read_bytes()
+    from nucleo.sap.entrada_valida import conferir_tamanho          # segurança (tempo-64): não carrega gigabytes
+    p = Path(caminho)
+    conferir_tamanho(p.stat().st_size, p.name)
+    dados = p.read_bytes()
     try:
         return dados.decode("utf-8-sig")
     except UnicodeDecodeError:
         return dados.decode("cp1252", errors="replace")
 
 
-def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
-    """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez)."""
+def ler_tabelas(caminho: str | Path, progresso=None, conferir: bool = True) -> dict[str, list[dict]]:
+    """Tabelas do arquivo. progresso(k, n, etapa): chamado a cada 20 000 linhas (barra da janela, 17/dez).
+    conferir: arquivo sem tabela ou com número não finito → ArquivoInvalido (nucleo/sap/entrada_valida)."""
     texto = _texto(caminho)
     tabelas: dict[str, list[dict]] = {}
     atual = None
@@ -158,4 +162,7 @@ def ler_tabelas(caminho: str | Path, progresso=None) -> dict[str, list[dict]]:
             reg = {c: _campo(c, v, memo) for c, v, _ in _PAR.findall(s)}
         if reg:
             tabelas[atual].append(reg)
+    if conferir:
+        from nucleo.sap.entrada_valida import conferir_tabelas      # sem tabela / nan / inf → ArquivoInvalido
+        conferir_tabelas(tabelas, texto, memo)
     return tabelas

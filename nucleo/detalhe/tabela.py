@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from nucleo.detalhe.formatos import Ret
 
 H_TXT = 2.0               # mm: altura do texto das células
+H_RODAPE = H_TXT          # mm: rodapé (notas) — era 0,85 × H_TXT = 1,7 < 2,0 mínimo (29/dez)
 H_LIN = 4.0               # mm: altura da linha
 H_CAB = 6.0               # mm: altura do cabeçalho
 H_TIT = 6.0               # mm: linha do título ("LISTA DE DETALHAMENTO") em cima do 1º bloco da folha
@@ -20,6 +21,11 @@ PAD = 1.2                 # mm: folga de cada lado do texto na célula
 LARG_CHAR = 0.62          # largura média de um caractere / altura do texto (com folga para maiúsculas e algarismos)
 FOLGA = 4.0               # mm entre a tabela e a moldura / o carimbo / outro bloco
 LARG_MAX_TABELA = 0.62    # da largura da moldura que a tabela pode ocupar na folha 1 (o resto é da isométrica)
+
+
+def celula(s) -> str:
+    """Texto da célula: vazia (item sem comprimento, material ou massa) mostra "-" centralizado."""
+    return "-" if s is None or not str(s).strip() else str(s)
 
 
 def largura_texto(s: str, h: float = H_TXT) -> float:
@@ -32,6 +38,33 @@ def larguras(cab, linhas) -> list[float]:
         m = max([largura_texto(c)] + [largura_texto(lin[k]) for lin in linhas])
         ws.append(m + 2 * PAD)
     return ws
+
+
+def rodape(linhas: list) -> str:
+    """O texto da última nota do rodapé da lista (as linhas de texto do fim, juntas; quebrar() as divide)."""
+    out = []
+    for ln in reversed(linhas):
+        if not isinstance(ln, str):
+            break
+        out.insert(0, ln)
+    return " ".join(out)
+
+
+def quebrar(texto: str, largura: float, h: float = H_RODAPE * 0.8) -> list[str]:
+    """Texto do rodapé em linhas que cabem na largura (mm), quebradas nas palavras (o rodapé é minúsculo: largura
+    real ~0,5 × altura por caractere, não a LARG_CHAR das colunas, que tem folga para maiúsculas)."""
+    out, atual = [], ""
+    for p in str(texto).split(" "):
+        cand = f"{atual} {p}" if atual else p
+        if atual and largura_texto(cand, h) > largura:
+            out.append(atual)
+            atual = p
+        else:
+            atual = cand
+    return out + [atual]
+
+
+TITULO_CONT = 64.0        # mm: largura do título "LISTA DE CORTE (continuação)" no alto à esquerda
 
 
 @dataclass
@@ -81,5 +114,7 @@ def distribuir(moldura: Ret, proibidos: list[Ret], n_linhas: int, larg_bloco: fl
         feitas += k
         if feitas >= n_linhas or (k == 0 and len(folhas) > 1):
             break
-        x_min = moldura.x + FOLGA                     # continuação: a folha inteira
+        x_min = moldura.x + FOLGA                     # continuação: a folha inteira, menos o título no alto
+        if len(folhas) == 1:
+            proibidos = list(proibidos) + [Ret(moldura.x, moldura.y2 - FOLGA - 6.0, TITULO_CONT, FOLGA + 6.0)]
     return folhas

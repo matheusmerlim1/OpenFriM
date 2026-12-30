@@ -129,15 +129,19 @@ def props_sap(s: dict) -> dict | None:
 
 def modificadores(s: dict, sap: dict) -> dict:
     """Modificadores (× os que a seção já tem) que levam as propriedades do SAP2000 (sap) às da seção s:
-    mod = s[prop] / sap[prop]; massa e peso acompanham a área. Só os ≠ 1."""
+    mod = s[prop] / sap[prop]; massa e peso acompanham a área. Só os ≠ 1. r50: diferença só do arredondamento do
+    .$2k (10 algarismos) não muda o modificador — a cada gravação de um arquivo lido ele caía no último algarismo."""
+    def razao(x, y):
+        q = x / y
+        return 1.0 if abs(q - 1) <= 1e-9 else q
     out = {}
     for mk, k in CHAVES:
         if s.get(k) is None or not sap.get(k):
             continue
-        r = float(s.get(mk, 1.0) if s.get(mk) is not None else 1.0) * _f(s, k) / sap[k]
+        r = float(s.get(mk, 1.0) if s.get(mk) is not None else 1.0) * razao(_f(s, k), sap[k])
         if abs(r - 1) > 1e-6:
             out[mk] = r
-    ra = _f(s, "Area") / sap["Area"] if s.get("Area") is not None and sap.get("Area") else 1.0
+    ra = razao(_f(s, "Area"), sap["Area"]) if s.get("Area") is not None and sap.get("Area") else 1.0
     for mk in ("MMod", "WMod"):
         r = float(s.get(mk, 1.0) if s.get(mk) is not None else 1.0) * ra
         if abs(r - 1) > 1e-6:

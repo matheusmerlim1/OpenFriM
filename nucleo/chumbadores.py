@@ -102,6 +102,8 @@ def normalizar(ch: dict | None) -> dict:
     for k in ("fissurado", "auto", "graute", "n0134"):
         c[k] = bool(c[k])
     G.normalizar(c)
+    from nucleo import chumbadores_base as BS                  # placa de base e "Base sobre" (29/dez)
+    BS.normalizar(c)
     S.normalizar(c)
     if c["produto"] == D.TODOS:
         c["auto"] = True
@@ -160,15 +162,21 @@ def avisos_geometria(ch: dict) -> list[str]:
     return MIN.avisos(ch) + G.avisos(ch) + (VG.avisos(ch) if VG.e_vergalhao(ch) else [])
 
 
-def fator(m, combo: str, ch: dict, adm: bool | None = None) -> float:
+def fator(m, combo: str, ch: dict, adm: bool | None = None, memo: dict | None = None) -> float:
     """Fator que leva a reação da combinação ao valor de cálculo do ACI 318 / EN 1992-4 (estados-limites); carga
-    admissível do fabricante (adm; None = pelo produto): 1,0 (reação de serviço)."""
+    admissível do fabricante (adm; None = pelo produto): 1,0 (reação de serviço). memo: {combo: majorada} de uma
+    leitura (resultados: a mesma combinação para todos os apoios — r63)."""
     if ch.get("fator"):
         return float(ch["fator"])
     if K.admissivel(ch.get("produto")) if adm is None else adm:
         return 1.0
-    from nucleo.comparacao import combos_majoradas
-    maj = combos_majoradas(m, [combo])
+    if memo is not None and combo in memo:
+        maj = memo[combo]
+    else:
+        from nucleo.comparacao import combos_majoradas
+        maj = combos_majoradas(m, [combo])
+        if memo is not None:
+            memo[combo] = maj
     if maj is None:
         from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
         maj = NORMAS[norma_do_modelo(m)]["majoradas"](metodo_do_modelo(m))
@@ -244,14 +252,14 @@ def automatico(ch: dict, cargas: list, cargas_adm: list | None = None) -> tuple[
     return ult
 
 
-def _cargas(m, ch: dict, j: int, reac: list, adm: bool | None = None) -> list:
+def _cargas(m, ch: dict, j: int, reac: list, adm: bool | None = None, memo: dict | None = None) -> list:
     """[(combo, R em N e N·mm, fator)] do apoio j; reac = [(combo, {junta: linha da tabela de reações (kN)})]."""
     out = []
     for combo, rs in reac:
         r = rs.get(j)
         if r is not None:
             R = [r["F1"] * 1e3, r["F2"] * 1e3, r["F3"] * 1e3, r["M1"] * 1e6, r["M2"] * 1e6, r["M3"] * 1e6]
-            out.append((combo, R, fator(m, combo, ch, adm)))
+            out.append((combo, R, fator(m, combo, ch, adm, memo)))
     return out
 
 
@@ -271,14 +279,14 @@ def resultados(proj, rodadas: list | None = None) -> list[dict]:
     if chave in _CACHE:
         return _CACHE[chave]
     reac = [(rod.combo, {r["Joint"]: r for r in proj.reacoes(rod)}) for rod in rods]
-    out = []
+    out, memo = [], {}
     for j, ch in chs.items():
         ch = normalizar(ch)
         if G.soldado(ch):
             ch["r_membro"] = G.meia_secao(m, j)                     # chumbadores encostados na barra do apoio
             ch["norma_solda"] = S.norma(m)                          # solda barra–membro pela norma do modelo
-        cargas = _cargas(m, ch, j, reac)
-        adm = _cargas(m, ch, j, reac, adm=True) if ch["produto"] == D.TODOS else None
+        cargas = _cargas(m, ch, j, reac, memo=memo)
+        adm = _cargas(m, ch, j, reac, adm=True, memo=memo) if ch["produto"] == D.TODOS else None
         auto = ch["auto"] or (G.soldado(ch) and ch["n_auto"])
         esp, res = automatico(ch, cargas, adm) if auto else (ch, verificar(ch, cargas))
         av = avisos_geometria(esp) + [f"momento {e} sem braço (uma fila de chumbadores): não resistido pelo grupo"

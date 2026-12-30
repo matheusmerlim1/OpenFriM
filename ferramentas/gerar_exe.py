@@ -1,5 +1,8 @@
 """Gera dist/OpenFriM/OpenFriM.exe (pasta única; o OpenSees.exe NÃO vai junto: o instalador da página
-o baixa do site oficial) e o pacote do release, dist/OpenFriM-windows.zip + .sha256, que o instalador baixa.
+o baixa do site oficial) e o pacote do release, dist/OpenFriM-windows.zip + .sig (assinatura Ed25519, a única que o
+instalador aceita) + .sha256 (instaladores antigos), e o manifesto assinado dos arquivos do programa
+(nucleo/seguranca/integridade.py). A chave privada vem de fora do repositório (ferramentas/assinar_release.py); sem
+ela o pacote sai SEM assinatura e o instalador recusa.
 uso: python -P ferramentas/gerar_exe.py"""
 import hashlib
 import shutil
@@ -55,8 +58,19 @@ if cod == 0:                                   # commit de onde o exe saiu → o
     data = subprocess.run(["git", "log", "-1", "--format=%cI"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
     print("versão:", gravar_versao(Path(DIST) / NOME, sha, data))
     shutil.copy2(RAIZ / "docs" / "OpenFriM-Instalador.exe", Path(DIST) / NOME)    # renova o instalador na atualização
+    sys.path.insert(0, str(RAIZ / "ferramentas"))
+    import assinar_release as AR
+    try:
+        chave = AR.carregar_privada()
+    except AR.SemChave as e:
+        chave = None
+        print(f"AVISO: {e} — pacote e manifesto SEM assinatura (o instalador vai recusar esta versão)")
+    if chave is not None:
+        print("manifesto:", AR.manifesto(Path(DIST) / NOME, chave))
     pacote = Path(shutil.make_archive(str(Path(DIST) / f"{NOME}-windows"), "zip", DIST, NOME))
     resumo = hashlib.sha256(pacote.read_bytes()).hexdigest()
     Path(f"{pacote}.sha256").write_text(f"{resumo}  {pacote.name}\n", encoding="ascii", newline="\n")
+    if chave is not None:
+        print("assinatura:", AR.assinar(pacote, chave))
     print(f"pacote: {pacote} ({pacote.stat().st_size / 1e6:.0f} MB)")
 sys.exit(cod)

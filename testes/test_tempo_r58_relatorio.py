@@ -93,7 +93,8 @@ def _lp(monkeypatch):
     LC._memo.clear()
     monkeypatch.setattr(LP, "MIN_ANALISES", 1)
     monkeypatch.setattr(LP, "ESPERA_S", 60.0)
-    yield LP
+    monkeypatch.delenv("OPENFRIM_SEM_PARALELO", raising=False)   # r50: a suíte com essa variável (pouca RAM) não
+    yield LP                                                     # abria o processo e o teste falhava (assert ok)
     LC._memo.clear()
     PF.soltar_bytes()
 
@@ -103,6 +104,8 @@ def test_escala_repetida_gravada_pela_copia(tmp_path, _lp, monkeypatch):
     import threading
     from testes.test_tempo_legenda_processo import LEGS
     LP = _lp
+    if not LP.vale(4):
+        pytest.skip("sem memória para o processo das escalas (o relatório desenha aqui, sem cópia)")
     leg = LEGS[0]
     certo = PA.bytes_legenda(leg)
     destinos = [tmp_path / f"analise {k} - escala de cores.png" for k in range(4)]

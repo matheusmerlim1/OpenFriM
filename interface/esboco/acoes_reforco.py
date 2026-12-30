@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 from nucleo import acessorios as ACC
 from nucleo import esboco as S
@@ -30,35 +30,49 @@ USA = {"d3": ("poligonal", "curva"), "d4": ("poligonal", "curva"), "raio": ("cur
 
 
 def icone_forma(forma: str, tam: int = 20) -> QIcon:
-    """Ícone da forma do reforço (canto em L cinza, chapa amarela), desenhado pelo programa."""
+    """Ícone da forma do reforço (canto em L cinza, chapa por dentro) com o contorno de cada forma marcado (30/dez:
+    as três eram quase iguais): triangular = 3 vértices, poligonal = pontas retas (5 vértices), curva = borda em raio
+    com o centro e o raio tracejado."""
+    from PySide6.QtGui import QPainterPath
     px = QPixmap(tam, tam)
     px.fill(Qt.transparent)
     p = QPainter(px)
     p.setRenderHint(QPainter.Antialiasing)
     p.scale(tam / 20.0, tam / 20.0)
     p.setPen(QPen(QColor("#455a64"), 2.0))
-    p.drawLine(QPointF(3, 2), QPointF(3, 18))
-    p.drawLine(QPointF(3, 18), QPointF(18, 18))
+    p.drawLine(QPointF(2, 1), QPointF(2, 18))
+    p.drawLine(QPointF(2, 18), QPointF(19, 18))
+    borda = QPen(QColor("#e65100"), 1.6)
     if forma == "triangular":
-        pts = [(4, 17), (4, 5), (16, 17)]
+        pts = [(3, 17), (3, 3), (17, 17)]
+        fundo = QColor("#ffd600")
+    elif forma == "poligonal":
+        pts = [(3, 17), (3, 3), (8, 3), (17, 12), (17, 17)]
+        fundo = QColor("#ffb74d")
     else:
-        pts = [(4, 17), (4, 5), (7, 5), (16, 14), (16, 17)]
-    pol = QPolygonF([QPointF(x, y) for x, y in pts])
+        pts = [(3, 17), (3, 3), (6, 3)]
+        fundo = QColor("#a5d6a7")
+    cam = QPainterPath(QPointF(*pts[0]))
+    for x, y in pts[1:]:
+        cam.lineTo(x, y)
     if forma == "curva":
-        from PySide6.QtGui import QPainterPath
-        cam = QPainterPath(QPointF(4, 17))
-        for x, y in ((4, 5), (7, 5)):
-            cam.lineTo(x, y)
-        cam.quadTo(QPointF(8, 14), QPointF(16, 14))
-        cam.lineTo(16, 17)
-        cam.closeSubpath()
-        p.setPen(QPen(QColor("#b28900"), 1.0))
-        p.setBrush(QColor("#ffd600"))
-        p.drawPath(cam)
-    else:
-        p.setPen(QPen(QColor("#b28900"), 1.0))
-        p.setBrush(QColor("#ffd600"))
-        p.drawPolygon(pol)
+        cam.quadTo(QPointF(7, 16), QPointF(17, 16))      # borda em raio
+        cam.lineTo(17, 17)
+        borda = QPen(QColor("#1565c0"), 2.0)
+    cam.closeSubpath()
+    p.setPen(borda)
+    p.setBrush(fundo)
+    p.drawPath(cam)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor("#e65100"))
+    for x, y in pts[1:] + ([(17, 17)] if forma == "triangular" else []):
+        p.drawEllipse(QPointF(x, y), 1.6, 1.6)
+    if forma == "curva":                                 # centro e raio da borda
+        p.setPen(QPen(QColor("#1565c0"), 1.0, Qt.DashLine))
+        p.drawLine(QPointF(17, 3), QPointF(10, 10))
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#1565c0"))
+        p.drawEllipse(QPointF(17, 3), 1.6, 1.6)
     p.end()
     return QIcon(px)
 

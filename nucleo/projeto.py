@@ -146,8 +146,8 @@ class Projeto(ResultadosSAP):
     # ---- modelo ------------------------------------------------------------------------------------------------
     @property
     def combos(self) -> list[str]:
-        from .conversor_sap import combos_analisaveis
-        return combos_analisaveis(self.sap) or list(self.sap.padroes)
+        from .combos_cache import combos               # guardadas enquanto combinações/casos/padrões não mudam (r63)
+        return combos(self)
 
     def combos_aco(self) -> list[str]:
         todas = self.combos                    # uma vez (antes: refeita para cada combinação — 18/dez)
@@ -184,8 +184,8 @@ class Projeto(ResultadosSAP):
         """Malha de cálculo da combinação (Modelo completo, guardado; o mapa é o mesmo objeto de mapa()). r36: o
         completo fica ao lado (_completos, pela malha leve de que saiu) e _entrada continua com a malha leve — antes
         a trocava pelo completo e, depois de uma 2ª ordem, a 1ª ordem do Verificar norma não ia mais em lote
-        (OpenSees em lote, superposição): 40 processos do OpenSees no andaime. guardar=False (flambagem do interno):
-        o completo não fica guardado — eram ~33 MB por combinação no galpão de 16 mil elementos, 1,7 GB com 50."""
+        (OpenSees em lote, superposição): 40 processos do OpenSees no andaime. guardar=False (rodar; r37 flambagem,
+        r66 todas): o completo não fica — ~33 MB/combinação no galpão de 16 mil elementos; 2ª ordem 72 × 7,7 MB."""
         mod, mapa = self._entrada(combo)
         if not isinstance(mod, MalhaLeve):
             return mod, mapa
@@ -254,7 +254,7 @@ class Projeto(ResultadosSAP):
         para a 1ª rodada da malha sem mudança (cabos/cintas esticados); as outras rodam no motor."""
         from . import atrito as AT, equilibrio as EQ, so_tracao as ST
         leve = (motor, analise) == ("interno", "1a") or pronto is not None
-        mod, mapa = self._entrada(combo) if leve else self.malha(combo, (motor, analise) != ("interno", "flamb"))
+        mod, mapa = self._entrada(combo) if leve else self.malha(combo, False)    # r66: de uso único (memória)
         avisos = list(mapa.get("avisos", []))
         t, aps = time.time(), AT.apoios(self.sap, mapa)
         estados = {}

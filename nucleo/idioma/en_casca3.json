@@ -1,8 +1,16 @@
 {
  "exato": {
-  "nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação": "no buckling mode: no shell or member in compression in this load combination"
+  "nenhum modo de flambagem: nenhuma casca ou barra comprimida nesta combinação": "no buckling mode: no shell or member in compression in this load combination",
+  "(padrão)": "(default)",
+  "Razão (0 fundo – 1 topo)": "Ratio (0 bottom – 1 top)",
+  "Parâmetros da seleção (vazio / padrão = não muda o automático)": "Selection parameters (empty / default = keeps the automatic value)",
+  "Chapa / Área (aba 2): casca nova pelo esboço ou pelas barras do contorno": "Plate / Area (tab 2): new shell from the sketch or from the boundary members",
+  "Face de cima (topo)": "Top face",
+  "Face de baixo (fundo)": "Bottom face",
+  "Razão especificada": "Specified ratio"
  },
  "modelos": {
-  "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combination {1}: sum of reactions {2} differs from the sum of loads {3} by {4} of the load (internal solver, tolerance 1e-6). The numerical solution does not close the equilibrium: check rigid constraints, links and supports."
+  "{} combinação {}: soma das reações {} difere da soma das cargas {} em {} da carga (solver interno, tolerância 1e-6). A solução numérica não fecha o equilíbrio: confira restrições rígidas, vínculos e apoios.": "{0} combination {1}: sum of reactions {2} differs from the sum of loads {3} by {4} of the load (internal solver, tolerance 1e-6). The numerical solution does not close the equilibrium: check rigid constraints, links and supports.",
+  "Cascas: barras de comprimento nulo ficam como barra (não viram casca): {}": "Shells: zero-length members stay as members (not converted to shells): {0}"
  }
 }

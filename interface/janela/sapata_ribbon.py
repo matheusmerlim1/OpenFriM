@@ -18,12 +18,12 @@ def botoes_sapata(j, p, c):
                     "h e h0, pilar, pedestal, aterro, fck, cobrimentos, σadm e a armadura (bitola e espaçamento ou "
                     "quantidade em cada direção, malha superior, arranques). Na análise: tensão no solo, tombamento, "
                     "deslizamento, flexão, punção e ancoragem (NBR 6118) com as reações; molas pelo kv opcional")
-    j.ac_mostrar_sapatas = c("sapata", "Mostrar sapatas", lambda: None,
+    j.ac_mostrar_sapatas = c("sapata_mostrar", "Mostrar sapatas", lambda: None,
                              "Mostrar/ocultar os sólidos das sapatas na vista 3D (só desenho; não pegam clique)")
     j.ac_mostrar_sapatas.setCheckable(True)
     j.ac_mostrar_sapatas.setChecked(getattr(j, "mostrar_sapatas", True))
     j.ac_mostrar_sapatas.toggled.connect(lambda on: _mostrar(j, on))
-    j.ac_verificar_sapatas = c("sapata", "Verificar sapatas", lambda: verificar(j),
+    j.ac_verificar_sapatas = c("sapata_verificar", "Verificar sapatas", lambda: verificar(j),
                                "Razão de cada sapata (envoltória das combinações), o que governa e a tabela "
                                "Footings - Checks — rode a análise antes")
     j.bt_sapata = p.grande(j.ac_sapata, [j.ac_sapata, j.ac_mostrar_sapatas, j.ac_verificar_sapatas])

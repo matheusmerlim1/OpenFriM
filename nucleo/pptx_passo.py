@@ -33,7 +33,8 @@ class DocPptx:
 
     def eq(self, expr, sufixo=""):
         from .referencia import eq_html
-        self.blocos.append(("eq", eq_html(expr), sufixo.strip()))
+        from .idioma import texto
+        self.blocos.append(("eq", eq_html(expr), texto(sufixo).strip()))   # r50: sozinho traduz; junto da fórmula não
 
     def tabela(self, titulo, cab, linhas, larg=None, fonte=8):
         self.blocos.append(("tab", titulo, [str(c) for c in cab], [[str(v) for v in lin] for lin in linhas]))

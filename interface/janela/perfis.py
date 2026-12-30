@@ -45,6 +45,7 @@ class PerfisMixin:
         mt = (escolher or escolher_material)(self, atual, f"Editar material — {len(barras)} barra(s)")
         if mt is None:
             return None
+        self.marco()                                            # r49: Ctrl+Z volta o material de antes
         novas = M.aplicar_material(m, barras, mt.nome_modelo, mt.props())
         self.modificado = True
         self.log(f"Material {mt.nome_modelo} ({mt.biblioteca} › {mt.nome}) em {len(barras)} barra(s): "
@@ -105,6 +106,7 @@ class PerfisMixin:
         if not r:
             return None
         novo, s = r
+        self.marco()                                            # r49: Ctrl+Z volta o perfil de antes
         novo = nome_livre(m, novo, barras)
         s["SectionName"] = novo
         m.secoes[novo] = s
@@ -165,6 +167,7 @@ class PerfisMixin:
             nm, ok = QInputDialog.getText(self, "Novo padrão de carga", "Nome (ex.: LIVE, VENTO_X):")
             nm = nm.strip().replace(" ", "_")
             if ok and nm and nm not in m.padroes:
+                self.marco()                                     # r49: entra no desfazer
                 from nucleo.conversor_sap import Padrao
                 m.padroes[nm] = Padrao(nm)
                 self.log(f"Padrão {nm} criado")
@@ -177,6 +180,7 @@ class PerfisMixin:
                                            "(1 = peso da estrutura; 0 = sem):", m.padroes[p].peso_proprio, 0, 10, 3)
             if not ok:
                 return
+            self.marco()                                         # r49: entra no desfazer
             m.padroes[p].peso_proprio = f
             self.log(f"{p}: peso próprio × {f:g}")
         elif acao == "so_este":

@@ -57,10 +57,11 @@ class CascasMixin:
         self.cb_face.setToolTip("Tensão nas cascas/chapas: na face superior, na inferior, no meio da espessura (só "
                                 "membrana) ou a pior das duas faces — como o Top/Bottom do SOLIDWORKS Simulation")
         f.addRow("Face da casca", self.cb_face)
-        self.cb_face.currentTextChanged.connect(lambda t: (self.cfg.setValue("vista/face_casca", t), self.desenhar()))
+        from interface.janela.casca_face import escolher
+        self.cb_face.currentTextChanged.connect(lambda t: escolher(self, t))   # casca-4: junto do da aba 7
 
     def face_casca(self) -> str:
-        cb = getattr(self, "cb_face", None)
+        cb = getattr(self, "cb_face", None) or getattr(self, "cb_face_res", None)
         return cb.currentText() if cb is not None else "Pior das faces"
 
     def _valores_casca(self, vista, cas, rod, passo):

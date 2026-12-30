@@ -19,7 +19,13 @@ def gerar(proj: Projeto, saida, res: list[dict], figuras: dict | None = None, ai
     """res = relatorio_analise.resumos(...); figuras = {chave: arquivo.png} (ver interface: imagens_memoria);
     aisc = resultado de Projeto.verificar_aisc (opcional); dados = capa e parâmetros (PADRAO_DADOS);
     analises = imagens de cada resultado em 4 ângulos (interface: imagens_pptx) — Apêndice B com as fotos de cada
-    análise, a linha do resultado e a escala de cores."""
+    análise, a linha do resultado e a escala de cores. Figuras matplotlib guardadas no cache do projeto (r63)."""
+    from nucleo.memoria_calculo import figura_guardada as FG
+    with FG.projeto(proj):
+        return _gerar(proj, saida, res, figuras, aisc, dados, analise, analises)
+
+
+def _gerar(proj, saida, res, figuras, aisc, dados, analise, analises) -> Path:
     from nucleo.normas import NORMAS, metodo_do_modelo, norma_do_modelo
     dados = {**PADRAO_DADOS, **(dados or {})}
     figuras = figuras or {}

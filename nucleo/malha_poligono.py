@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 H_TRIANGULO = 1.6            # lado dos triângulos ÷ tamanho pedido (cada um vira 3 quads de lado ≈ 0,8 · tamanho)
+H_SO_TRI = 0.88              # forma "tri": grade h, h, h√2 → lado médio ≈ 1,14 h ≈ o tamanho pedido
 
 
 def _dentro(p: np.ndarray, anel: np.ndarray) -> np.ndarray:
@@ -95,7 +96,7 @@ def _canonico(tol: float):
     return canon
 
 
-def _partir(segs: list, pontos: list, h: float, tol: float) -> list:
+def _partir(segs: list, pontos: list, h: float, tol: float, hf=None) -> list:
     """Segmentos → pedaços de lado ≤ h, partidos nos cruzamentos e nos pontos obrigatórios que caem neles. Pontas e
     cruzamentos a menos de tol uns dos outros viram um só ponto (o mesmo nos dois segmentos que se cruzam)."""
     canon = _canonico(tol)
@@ -130,25 +131,37 @@ def _partir(segs: list, pontos: list, h: float, tol: float) -> list:
             Lp = float(np.linalg.norm(p1 - p0))
             if Lp <= 0:
                 continue
+            if hf is not None:                           # casca-4: controle de malha (nucleo.casca_controle)
+                from .casca_controle import posicoes
+                u = posicoes(Lp, lambda s_: hf(p0 + np.outer(s_ / Lp, p1 - p0))) / Lp
+                out += [(p0 if k == 0 else p0 + (p1 - p0) * u[k], p1 if k == len(u) - 2 else p0 + (p1 - p0) * u[k + 1])
+                        for k in range(len(u) - 1)]
+                continue
             n = max(1, math.ceil(Lp / h - 1e-9))
             for k in range(n):
                 out.append((p0 if k == 0 else p0 + (p1 - p0) * k / n, p1 if k == n - 1 else p0 + (p1 - p0) * (k + 1) / n))
     return out
 
 
-def malha_2d(anel, furos=(), linhas=(), pontos=(), tamanho: float = 250.0, tol: float = 0.5):
-    """Malha 2D: (pontos (k, 2), quads [(a, b, c, d)] anti-horários, índices dos nós sobre bordas/linhas)."""
+def malha_2d(anel, furos=(), linhas=(), pontos=(), tamanho: float = 250.0, tol: float = 0.5, forma: str = "quad",
+             campo=None):
+    """Malha 2D: (pontos (k, 2), quads [(a, b, c, d)] anti-horários, índices dos nós sobre bordas/linhas).
+    forma (nucleo.casca_forma): "quad" = 3 quadriláteros por triângulo; "tri" = os triângulos (a, b, c, c) de lado
+    ≈ tamanho; "misto" = pares de triângulos juntados em quadriláteros onde fica bom. campo = tamanho pedido em cada
+    ponto ((n, 2) → (n,), nucleo.casca_controle) — o controle de malha; None = tamanho uniforme."""
     from scipy.spatial import Delaunay
     anel = np.asarray(anel, float)
     furos = [np.asarray(f, float) for f in furos]
-    h = H_TRIANGULO * float(tamanho)
+    fator = {"quad": H_TRIANGULO, "tri": H_SO_TRI}.get(forma, 1.0)
+    h = fator * float(tamanho)
+    hf = (lambda X: fator * np.minimum(np.asarray(campo(np.atleast_2d(X)), float), float(tamanho))) if campo else None
     segs = []
     for r in [anel] + furos:
         segs += [(r[k], r[(k + 1) % len(r)]) for k in range(len(r))]
     for a, b in linhas:
         segs += _recortar(np.asarray(a, float), np.asarray(b, float), anel, furos, tol)
     pts_obr = [np.asarray(p, float) for p in pontos]
-    sub = _partir(segs, pts_obr, h, tol)
+    sub = _partir(segs, pts_obr, h, tol, hf)
 
     def chave(p):
         return (round(float(p[0]) / tol), round(float(p[1]) / tol))
@@ -165,16 +178,20 @@ def malha_2d(anel, furos=(), linhas=(), pontos=(), tamanho: float = 250.0, tol: 
         no(p)
     # grade interior
     lo, hi = anel.min(axis=0), anel.max(axis=0)
-    xs = np.arange(lo[0] + h / 2, hi[0], h)
-    ys = np.arange(lo[1] + h / 2, hi[1], h)
-    if len(xs) and len(ys):
-        G = np.array(np.meshgrid(xs, ys)).reshape(2, -1).T
+    if hf is not None:
+        from .casca_controle import pontos_quadtree
+        G = pontos_quadtree(lo, hi, h, hf)
+    else:
+        xs = np.arange(lo[0] + h / 2, hi[0], h)
+        ys = np.arange(lo[1] + h / 2, hi[1], h)
+        G = np.array(np.meshgrid(xs, ys)).reshape(2, -1).T if len(xs) and len(ys) else np.zeros((0, 2))
+    if len(G):
         ok = _dentro(G, anel)
         for f in furos:
             ok &= ~_dentro(G, f)
         G = G[ok]
         S = np.array([[P[i], P[j]] for i, j in arestas])
-        G = G[_dist_segmentos(G, S) > 0.55 * h]
+        G = G[_dist_segmentos(G, S) > 0.55 * (hf(G) if hf is not None else h)]
         for g in G:
             no(g)
     for _ in range(12):                                   # Delaunay conforme: parte o que não virou aresta
@@ -201,6 +218,11 @@ def malha_2d(anel, furos=(), linhas=(), pontos=(), tamanho: float = 250.0, tol: 
     tri = tri[np.abs(ar) > 1e-9 * h * h]
     ar = ar[np.abs(ar) > 1e-9 * h * h]
     tri[ar < 0] = tri[ar < 0][:, [0, 2, 1]]               # todos anti-horários
+    if forma != "quad":                                   # casca-4: triângulos / misto (nucleo.casca_forma)
+        from .casca_forma import juntar
+        el = juntar(XY, tri, frozenset(arestas)) if forma == "misto" else [(int(a), int(b), int(c), int(c))
+                                                                            for a, b, c in tri]
+        return XY, el, sorted({i for ar_ in arestas for i in ar_})
     # cada triângulo → 3 quadriláteros
     quads = []
     for t in tri:
@@ -215,7 +237,8 @@ def malha_2d(anel, furos=(), linhas=(), pontos=(), tamanho: float = 250.0, tol: 
     return XY, quads, sorted(na_linha)
 
 
-def malha_3d(anel3, furos3=(), linhas3=(), pontos3=(), tamanho: float = 250.0, tol: float = 0.5):
+def malha_3d(anel3, furos3=(), linhas3=(), pontos3=(), tamanho: float = 250.0, tol: float = 0.5, forma: str = "quad",
+             campo=None):
     """Mesma malha para polígono no espaço: (pontos (k, 3), quads com a normal da ordem do anel, nós das linhas)."""
     from .areas import plano
     anel3 = np.asarray(anel3, float)
@@ -225,5 +248,6 @@ def malha_3d(anel3, furos3=(), linhas3=(), pontos3=(), tamanho: float = 250.0, t
     def p2(X):
         return (np.asarray(X, float) - c) @ B
     XY, quads, borda = malha_2d(p2(anel3), [p2(f) for f in furos3], [(p2(a), p2(b)) for a, b in linhas3],
-                                [p2(p) for p in pontos3], tamanho, tol)
+                                [p2(p) for p in pontos3], tamanho, tol, forma,
+                                (lambda XY: campo(c + np.asarray(XY, float) @ B.T)) if campo else None)
     return c + XY @ B.T, quads, borda

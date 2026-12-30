@@ -1,0 +1,8 @@
+{
+ "modelos": {
+  "{}: chamada de {} cruza outra peça ou o nó": "{0}: leader of {1} crosses another part or the joint",
+  "{}: seta de {} a menos de {} mm de nó, canto, ângulo ou outra seta": "{0}: arrow of {1} less than {2} mm from a joint, corner, angle or another arrow",
+  "{}: texto {} ({}) sobre uma linha": "{0}: text {1} ({2}) over a line",
+  "folha {} {}: linha da peça {} dentro da peça {}": "sheet {0} {1}: line of part {2} inside part {3}"
+ }
+}

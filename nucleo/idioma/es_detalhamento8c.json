@@ -1,0 +1,6 @@
+{
+ "modelos": {
+  "folha {} {}: texto {} longe da sua cota": "hoja {0} {1}: texto {2} lejos de su cota",
+  "folha {} {}: {} par(es) de setas fundidas nas cotas {}": "hoja {0} {1}: {2} par(es) de flechas fundidas en las cotas {3}"
+ }
+}

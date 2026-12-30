@@ -75,11 +75,11 @@ def test_ajuste_uniforme_e_malha_manual(monkeypatch):
     CV.definir(m, str(f_mao), malha=150.0)
     pedido = A.ajuste(m, 1e9)
     monkeypatch.setattr(A, "uso_processo_mb", lambda: 0.0)          # processo "vazio": a base inteira conta
-    monkeypatch.setattr(A, "orcamento_mb", lambda: (A.MB_BASE + A.MB_POR_GDL * pedido["gdl"] / 3) / A.FOLGA)
+    monkeypatch.setattr(A, "orcamento_mb", lambda: A.mb_reservado(pedido["gdl"] / 3) / A.FOLGA_RES)
     mc = CV.converter(m)
     aj = mc.casca_ajuste
     assert aj["ajustada"] and aj["cabe"] and aj["fator"] > 1 and aj["cascas"] < aj["cascas_pedido"]
-    assert aj["mb"] <= A.FOLGA * aj["orcamento"]
+    assert aj["mb"] <= A.FOLGA_RES * aj["orcamento"]
     assert len(mc.casca_mapa[f_mao]["x"]) == len(CV.converter(m, {"fator": 1.0, "n_min": 4}).casca_mapa[f_mao]["x"])
     for f, mp in mc.casca_mapa.items():                   # mínimo de elementos ao longo da barra
         assert len(mp["x"]) - 1 >= aj["n_min"]
@@ -104,11 +104,15 @@ def test_textos_traduzidos():
         I.definir("pt")
 
 
-def test_nem_a_mais_grossa_cabe_aviso_sem_memoryerror(monkeypatch, tmp_path):
+@pytest.mark.parametrize("uso", [0.0, 2000.0])
+def test_nem_a_mais_grossa_cabe_aviso_sem_memoryerror(monkeypatch, tmp_path, uso):
+    """Casca-4: a memória ocupada pelo processo é FIXADA (antes vinha do processo real: numa seleção ampla, com
+    ≥ ~300 MB ocupados, erros-48 desconta a base inteira e a malha mais grossa — ~4 MB a mais — cabia nos 6,5 MB de
+    10 MB × FOLGA; sozinho passava). 1 MB de orçamento: nem o que a mais grossa pede além do processo cabe."""
     from nucleo.projeto import Projeto
     m = _galpao()
-    monkeypatch.setattr(A, "orcamento_mb", lambda: 10.0)
-    monkeypatch.setattr(A, "uso_processo_mb", lambda: 0.0)   # sem depender do que o processo da suíte já ocupa
+    monkeypatch.setattr(A, "uso_processo_mb", lambda: uso)
+    monkeypatch.setattr(A, "orcamento_mb", lambda: 1.0)
     pj = Projeto(os.path.join(tmp_path, "g.$2k"), os.path.join(tmp_path, "g"), m)
     with pytest.raises(CV.MalhaNaoCabe) as e:
         CV.modelo_analise(pj)
@@ -140,7 +144,7 @@ _MEDIR = textwrap.dedent("""
     k = ctypes.WinDLL("kernel32"); k.GetCurrentProcess.restype = W.HANDLE
     ps = ctypes.WinDLL("psapi"); ps.GetProcessMemoryInfo.argtypes = [W.HANDLE, ctypes.c_void_p, W.DWORD]
     ps.GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(p), p.cb)
-    print(aj["mb"], p.pico / 2 ** 20, aj["fator"])
+    print(aj["mb_fisica"], p.pico / 2 ** 20, aj["fator"])
 """)
 
 
@@ -152,7 +156,7 @@ def test_estimativa_dentro_de_30_por_cento(tmp_path):
         pytest.skip("menos de 3 GB livres no Job Object")  # bem mais do que usa)
     arq = tmp_path / "medir.py"
     arq.write_text(_MEDIR, encoding="utf-8")
-    r = subprocess.run([sys.executable, "-P", str(arq), RAIZ, "1300"], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([sys.executable, "-P", str(arq), RAIZ, "2400"], capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stderr[-2000:]
     est, pico, fator = map(float, r.stdout.split()[-3:])
     assert fator > 1.0

@@ -190,10 +190,12 @@ class MenusMixin:
         self.cb_combo.currentIndexChanged.connect(lambda _: self._rodada_mudou())
         self.cb_analise.currentIndexChanged.connect(lambda _: self._rodada_mudou())
 
-    def _cmd(self, ic: str, nome: str, func, dica: str = "", atalho: str | None = None) -> QAction:
-        """Ação do CommandManager (também na janela, para o atalho valer com qualquer aba aberta)."""
+    def _cmd(self, ic: str, nome: str, func, dica: str = "", atalho: str | None = None,
+             demo: str | None = None) -> QAction:
+        """Ação do CommandManager (também na janela, para o atalho valer com qualquer aba aberta). demo = roteiro do
+        balão animado quando não é o nome do ícone (o ícone ficou próprio, a animação continua a de antes)."""
         a = QAction(icone(ic), nome, self)
-        a.setProperty("demo", ic)                      # roteiro do balão animado (interface.dica_roteiro)
+        a.setProperty("demo", demo or ic)              # roteiro do balão animado (interface.dica_roteiro)
         a.triggered.connect(lambda *_: func())
         if dica:
             a.setToolTip(dica + (f" ({atalho})" if atalho else ""))

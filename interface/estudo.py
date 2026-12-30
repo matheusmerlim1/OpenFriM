@@ -71,7 +71,7 @@ class PainelPM(AbrirPMMixin, SelecaoPMMixin, AplicarPMMixin, MaterialPMMixin, Ci
         self.bt_x.clicked.connect(lambda: self.cancelar.emit())
         from interface.icones import icone
         self.bt_aplicar = QToolButton()                        # ⟳ ao lado do ✓ ✗
-        self.bt_aplicar.setIcon(icone("recarregar", 24))
+        self.bt_aplicar.setIcon(icone("aplicar_continuar", 24))   # não o Recarregar
         self.bt_aplicar.setToolTip("Aplicar e continuar: grava esta carga e deixa o painel aberto para a próxima "
                                    "— a vista já mostra o que foi aplicado (Ctrl+Enter)")
         self.bt_aplicar.clicked.connect(lambda: self.aplicar_continuar.emit())

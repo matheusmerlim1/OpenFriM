@@ -26,10 +26,11 @@ from pathlib import Path
 from .cache_disco_base import (FICA, SO_TEXTO, _arquivos, _codigo, _limpa, _motor, campos_modelo, chave_analise,
                                chave_codigo, pasta_padrao)
 from .hash_estavel import NaoHashavel, hash_conteudo  # noqa: F401 (reexportados: CD.hash_conteudo)
+from .seguranca import selo
 
 _REEXPORTADOS = (FICA, SO_TEXTO, _codigo, campos_modelo, pasta_padrao)   # r54: CD.<nome> como antes
 
-FORMATO = 1
+FORMATO = 2                       # r64: .pkl com selo HMAC (seguranca/selo); os de formato 1 saem ao ativar
 LIMITE_MB = 2000                  # acima disso os arquivos mais antigos (último uso) saem, ao ativar
 # 1ª ordem do solver interno em modelo pequeno (só barras): refazer (superposição: 20 combinações de 183 barras em
 # ~0,03 s) custa menos que a 1ª leitura dos .pkl novos (~5–10 ms por arquivo, antivírus: 20 rodadas 0,21 s) — a
@@ -112,7 +113,10 @@ def ler(proj, tipo: str, ch: str | None):
     a = _arq(proj, tipo, ch)
     try:
         with open(a, "rb") as f:
-            obj = pickle.load(f)
+            dados = selo.abrir(f.read())                  # r64: só o que foi gravado aqui (pickle executa código)
+        if dados is None:
+            return None
+        obj = pickle.loads(dados)
         os.utime(a)                                       # último uso (poda)
         contar(proj, tipo)
         return obj
@@ -147,7 +151,9 @@ def gravar(proj, tipo: str, ch: str | None, obj) -> None:
     try:
         a.parent.mkdir(parents=True, exist_ok=True)
         with open(tmp, "wb") as f:
-            pickle.dump(obj, f, protocol=5)
+            esc = selo.Escrita(f)
+            pickle.dump(obj, esc, protocol=5)
+            esc.fechar()
         os.replace(tmp, a)
     except (OSError, pickle.PicklingError, TypeError, AttributeError):
         tmp.unlink(missing_ok=True)

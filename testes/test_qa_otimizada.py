@@ -135,7 +135,9 @@ def test_fechar_o_programa_com_variantes_rodando_nao_cai(tmp_path):
     import sys
     from pathlib import Path
     raiz = Path(__file__).resolve().parent.parent
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8")
+    # r50: instável na suíte grande — o filho fica no mesmo teto de memória do pytest (Job Object do limitado) e,
+    # com pouca sobra, o OpenBLAS de 8 threads travava na LU (dgetrf) sem nunca terminar: 1 thread basta aqui
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8", OPENBLAS_NUM_THREADS="1")
     r = subprocess.run([sys.executable, "-P", "-c", _FECHAR], cwd=raiz, env=env, capture_output=True, text=True,
                        timeout=240)
     assert r.returncode == 0 and "OK" in r.stdout, (r.returncode, r.stderr[-800:])

@@ -125,7 +125,10 @@ def celulas_carimbo(formato: str, modelo=None) -> list[tuple[str, Ret]]:
     return out
 
 
-def escala_texto(n: float) -> str:
+def escala_texto(n: float | str) -> str:
+    if isinstance(n, str):                             # "INDICADA": vistas da folha em escalas diferentes
+        from nucleo import idioma as I
+        return I.t(n)
     n = float(n)
     return f"1:{int(n)}" if n >= 1 and abs(n - round(n)) < 1e-9 else f"{1 / n:g}:1" if n < 1 else f"1:{n:g}"
 

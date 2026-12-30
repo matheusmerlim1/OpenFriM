@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMenu, QScrollArea, 
 
 
 # fim do fluxo e comandos principais: os últimos a perder o rótulo quando a faixa compacta (UX A04)
-MANTER_ROTULO = ("Relatório", "Tabelas", "Verificar norma", "Analisar", "Membro estrutural", "Fixação", "Cargas")
+MANTER_ROTULO = ("Relatório", "Tabelas", "Verificar norma", "Analisar", "Membro estrutural", "Fixação", "Cargas",
+                 "Configurar cascas…", "Ver malha", "Combinações")
 HIFENIZAR = {"Contraventamento": "Contra-\nventamento", "Deslocamentos": "Desloca-\nmentos"}   # senão o Qt corta no meio ("Con…nto")
 
 

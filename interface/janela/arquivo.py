@@ -255,6 +255,8 @@ class ArquivoMixin(ExportarMixin):
             self.esb.sel, self.esb.ini, self.esb.plano = [], None, None
             self.canto.mostrar(None)
             self.pilha.setCurrentIndex(0)
+        from interface.janela.soltar_modelo import soltar
+        soltar(self)                                       # r66: nada do modelo anterior fica preso (memória)
         self.proj = proj
         self.aisc, self.figuras, self.barra_sel, self.modificado = {}, [], None, False
         passo(0, 4, "Esboço do modelo")
@@ -269,6 +271,9 @@ class ArquivoMixin(ExportarMixin):
         self._lista_combos()
         from interface.janela.casca_ribbon import sincronizar
         sincronizar(self)                                  # Modelo de análise do arquivo (Barras | Cascas)
+        from interface.detalhe import aba as DA
+        if DA.ativa(self):                                 # aberto na aba Detalhamento: as folhas do modelo novo
+            DA.entrar(self)
         self._info()
         self._titulo()
         passo(2, 4, "Desenhando")

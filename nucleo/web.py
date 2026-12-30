@@ -92,7 +92,12 @@ def abrir(nome: str, dados: bytes) -> str:
     with tempfile.TemporaryDirectory() as d:
         arq = Path(d) / f"modelo{ext}"
         arq.write_bytes(bytes(dados))
-        return _usar(ler_sap(arq))
+        from nucleo.sap.entrada_valida import ArquivoInvalido
+        try:
+            m = ler_sap(arq)
+        except ArquivoInvalido as e:          # o trabalhador da página mostra a mensagem de ValueError (tempo-64)
+            raise ValueError(str(e)) from None
+        return _usar(m)
 
 
 def cena() -> str:

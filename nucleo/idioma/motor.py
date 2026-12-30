@@ -67,6 +67,8 @@ def _regex_modelo(pt: str):
             i += 1
     partes.append(buf)
     rx = "(.+?)".join(re.escape(p) for p in partes)
+    if len(partes) > 1 and partes[-1] == "" and partes[-2].strip():   # r50: campo no fim pode vir vazio ("…1,0.{extra}"
+        rx = rx[:-5] + "(.*?)"                                         # sem extra saía meio em português)
     return re.compile(rx + r"\Z", re.S), partes[0], [p for p in partes if p.strip()]
 
 
@@ -203,6 +205,9 @@ class Tradutor:
                 return ini.replace("&", "") + r[:-len(suf)] + fim
         n = _NUMERACAO.match(s)
         if n:
+            r = self._modelo(s, prof)              # r49: "3 item(ns): barras …" é o modelo "{} item(ns): …" inteiro,
+            if r is not None:                      # não a numeração "5 Análise" (saía meio traduzido)
+                return r
             r = self._traduzir(n.group(2), prof)
             if r is not None:
                 return n.group(1) + r

@@ -38,7 +38,8 @@ def _ler_sap(caminho, distribuicao_borda_livre, gerar_automaticas, progresso) ->
                     T["@AVISO"] = [{"texto": f"o SAP2000 não gerou as cargas automáticas ({type(e).__name__})"}]
     if progresso is not None:
         progresso(0.8, 1, "Montando o modelo")
-    return modelo_de_tabelas(T, caminho, distribuicao_borda_livre)
+    from nucleo.sap.entrada_valida import montar        # segurança (tempo-64): dado ruim → mensagem clara
+    return montar(modelo_de_tabelas, T, caminho, distribuicao_borda_livre)
 
 
 def _tem_automaticas(T: dict) -> bool:

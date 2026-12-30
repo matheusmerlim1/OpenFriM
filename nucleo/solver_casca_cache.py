@@ -35,9 +35,13 @@ def limpar() -> None:
 
 def soltar_fatoradas() -> None:
     """Solta as fatorações guardadas (fatorada) — casca-3: a 2ª ordem/flambagem em cascas não usa a da 1ª ordem e
-    no galpão ela segura centenas de MB."""
+    no galpão ela segura centenas de MB. Tempo r65: também o sistema da 1ª ordem por molde (sistema(): K, GDL livres
+    e a MESMA fatoração) — só _lus saía e a LU da 1ª ordem continuava viva no sistema durante a LU da 2ª ordem
+    (~1 GB de memória reservada pelo SuperLU a mais; a 2ª ordem do galpão em cascas não cabia). A 1ª ordem seguinte
+    monta e fatora de novo: as mesmas matrizes, o mesmo resultado."""
     with _trava:
         _lus.clear()
+        _sistemas.clear()
 
 
 def aparar(n: int = 1) -> None:
@@ -97,6 +101,11 @@ def _tipo_indice(ndof: int, nnz: int):
     return np.int32 if max(ndof, nnz) < np.iinfo(np.int32).max else np.int64
 
 
+# campos da casca que mudam a k (casca_formulacao.k_elemento). Casca-4: dkq (Shell-Thin/Plate-Thin), mod e modf
+# (modificadores) faltavam na chave — Shell-Thin depois de Shell-Thick na mesma malha reusava a K da outra
+ESPECIAIS = ("fina", "exc", "giro", "dkq", "mod", "modf")
+
+
 def cascas_esparsa(mod, ndof: int, guardar: bool | None = True):
     """K (CSR, ndof × ndof) só das cascas de mod — a mesma k de areas.k_casca (em lote, areas_lote); None sem
     casca. guardar=None (r56: 1ª ordem com o sistema guardado no molde, que já segura K e a fatoração): só fica no
@@ -110,9 +119,9 @@ def cascas_esparsa(mod, ndof: int, guardar: bool | None = True):
     con = np.array([n for c in cascas for n in c["nos"]], np.int64)
     ncon = np.array([len(c["nos"]) for c in cascas], np.int64)
     props = np.array([[float(c["E"]), float(c["nu"]), float(c["t"])] for c in cascas], float)
-    tipos = "|".join(c["tipo"] + (f"/f{c.get('fina', '')}/e{c.get('exc', '')}/g{c.get('giro', '')}"
-                                  if c.get("fina") or c.get("exc") or c.get("giro") else "")
-                     for c in cascas).encode()     # Fina/deslocada/giro relativo (casca_formulacao)
+    tipos = "|".join(c["tipo"] + ("/" + "/".join(f"{x}{c.get(x, '')}" for x in ESPECIAIS)
+                                  if any(c.get(x) for x in ESPECIAIS) else "")
+                     for c in cascas).encode()     # tudo o que muda a k (casca_formulacao.k_elemento)
     ch = _hash(np.array(nos, np.int64), xyz, con, ncon, props, np.frombuffer(tipos, np.uint8), np.array([ndof]))
     with _trava:
         if ch in _cascas:

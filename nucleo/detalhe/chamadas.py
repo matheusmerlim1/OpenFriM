@@ -88,6 +88,45 @@ def prims(c: dict) -> list:
     return out
 
 
+def _area(c: dict, pos) -> tuple:
+    """Retângulo (x0, y0, x1, y1) do símbolo/texto da chamada com o símbolo em pos (sem o círculo do detalhe)."""
+    from nucleo.detalhe import ocupacao as OC
+    x, y = pos
+    if c.get("tipo") == "detalhe":
+        return x - R_SIMBOLO, y - R_SIMBOLO, x + R_SIMBOLO, y + R_SIMBOLO
+    r = OC.caixa(prims(dict(c, pos=list(pos))))
+    return (x - 1, y - 1, x + 1, y + 1) if r is None else (r.x, r.y, r.x2, r.y2)
+
+
+def dentro(fo, c: dict, evitar=()) -> list:
+    """Posição do símbolo/texto da chamada com tudo dentro da moldura (fora da faixa de coordenadas), fora do
+    carimbo e dos retângulos de evitar (balões, títulos, notas, tabelas já na folha): a pedida; se sair, a espelhada
+    nos outros quadrantes em volta da ponta (abaixo, à esquerda, abaixo à esquerda), depois o mesmo 1,6× e 2,2× mais
+    longe; nenhuma serve: a pedida empurrada para dentro."""
+    from nucleo.detalhe import formatos as F
+    if c.get("tipo") not in ("detalhe", "nota", "solda"):
+        return list(c.get("pos") or (0.0, 0.0))
+    r, car = F.moldura(fo.formato, fo.modelo), F.carimbo(fo.formato, fo.modelo)
+    px, py = (float(v) for v in c.get("ponta") or (0.0, 0.0))
+    x, y = (float(v) for v in c.get("pos") or (px + 15.0, py + 10.0))
+    g = 1.0
+
+    def bom(q):
+        x0, y0, x1, y1 = _area(c, q)
+        caixa = F.Ret(x0, y0, x1 - x0, y1 - y0)
+        return (r.contem(F.Ret(x0 - g, y0 - g, x1 - x0 + 2 * g, y1 - y0 + 2 * g)) and not caixa.cruza(car, g)
+                and not any(caixa.cruza(o, g) for o in evitar))
+    for k in (1.0, 1.6, 2.2):
+        for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+            q = (px + k * sx * (x - px), py + k * sy * (y - py))
+            if bom(q):
+                return [q[0], q[1]]
+    x0, y0, x1, y1 = _area(c, (x, y))
+    dx = max(0.0, r.x + g - x0) - max(0.0, x1 - (r.x2 - g))
+    dy = max(0.0, r.y + g - y0) - max(0.0, y1 - (r.y2 - g))
+    return [x + dx, y + dy]
+
+
 def da_folha(est: dict, fid: str, numero: int) -> list[dict]:
     return [c for c in est.get("chamadas") or [] if isinstance(c, dict) and c.get("tipo") in TIPOS
             and str(c.get("folha")) in (str(fid), str(numero))]
@@ -102,6 +141,7 @@ def grupos(fo, est: dict) -> list:
     for c in da_folha(est, fo.id, fo.numero):
         cr = AM.circulo(fo, c) if c.get("tipo") == "detalhe" else None
         d = dict(c) if cr is None else dict(c, ponta=list(cr[0]), raio=cr[1])
+        d["pos"] = dentro(fo, d)                       # símbolo/texto sempre dentro da moldura
         if c.get("tipo") == "corte":
             d["_prims"] = CT.prims(fo, c)
             if not d["_prims"]:

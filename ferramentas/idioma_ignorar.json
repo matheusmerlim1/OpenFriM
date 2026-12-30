@@ -698,12 +698,19 @@
   "Fez",
   "Mcx_neg",
   "{}~lin",
+  "Polyfit may be poorly conditioned",
+  "OpenFriM-windows.zip",
+  "OpenFriM-assinatura-1",
+  "{}/download/{}.sig",
   "/proc/self/status",
   "VmRSS:"
  ],
  "_exato": "nomes do SAP2000 (tipos de padrão, de combinação, de seção, direções; ficam em inglês como no SAP2000), fontes, fabricantes; tabelas sintéticas @CARGAS GERADAS, regex de tubo, trecho procurado em mensagem (': seção '), nome de seção lida do SLDPRT (SEÇÃO {} {}), XML da lista de corte do SLDPRT sintético; 25/dez (triagem final do núcleo, sem acento nem palavra portuguesa): símbolos e fórmulas de norma (Mcx, Fcr, Npl,d, NSd/NRd…), comandos do SOLIDWORKS em inglês e teclas do registro, tabelas/colunas no padrão do SAP2000 (Frame, Station (mm), Lifting - Slings…, tipos de padrão/combinação), estilos/campos do Word, fontes, mapas de cor, sistemas de unidades, citações de norma e bibliografia em inglês, API do GitHub, nomes de treliça",
  "por_arquivo": {
+  "nucleo/casca_malha_auto.py": "^(/proc/self/status|VmRSS:)$",
   "interface/tradutor_qt.py": "^",
+  "nucleo/detalhe/cotas_coerencia.py": "^",
+  "nucleo/detalhe/largura.py": "^",
   "nucleo/atalhos_sw_mapa.py": "^[^\\s/][^/]*/",
   "nucleo/acessorios.py": "^(?:Direcao)$",
   "nucleo/normas/envoltoria_aco.py": "^(?:Range|Max|Min)$",
@@ -745,11 +752,16 @@
   "nucleo/detalhe/dxf.py": "^",
   "nucleo/detalhe/estado.py": "^(?:Dados|Parte)$",
   "nucleo/detalhe/lista.py": "\\|",
+  "nucleo/detalhe/auxiliares.py": "\\|",
   "nucleo/detalhe/formatos.py": "^Ret$",
   "nucleo/detalhe/primitivas.py": "^CREA $",
   "interface/detalhe/aba.py": "^ - detalhamento$",
   "nucleo/detalhe/modelos_folha.py": "^(?:\\$PRP|ÁÀÂÃ.*|AAAAE.*)$",
-  "interface/dica_cena_detalhe.py": "^\\$PRP$"
+  "interface/dica_cena_detalhe.py": "^\\$PRP$",
+  "nucleo/sap/entrada_valida.py": "^(?:Label|Joint\\d|Element|Object|Obj|Elem|Story|Group)$",
+  "nucleo/seguranca/chave_publica.py": "^[A-Za-z0-9+/]{43}=$",
+  "nucleo/detalhe/lista_base.py": "^(?:Placa|Bloco|placa\\|.*|bloco\\|.*)$",
+  "nucleo/detalhe/bases_anotar.py": "^(?:Placa|Bloco)$"
  },
  "_por_arquivo": "regex que vale só no arquivo: chaves internas (atalhos_sw_mapa: \"Categoria/Nome\" do diálogo de atalhos — a tela mostra o nome e a categoria do próprio diálogo); chaves do .$2k/ini sem acento que parecem português (Peso, Secao, Padrao, Nao…) só nos arquivos onde são chave — em outro arquivo o mesmo texto volta a ser cobrado (25/dez)",
  "_padroes": "identificadores CamelCase sem espaço (chaves do QSettings/.$2k, métodos da API do SOLIDWORKS: TorsConst, GetBodies2, IcNorma), expressões do numpy.einsum, prefixo + chave ({}Peso); 24/dez"

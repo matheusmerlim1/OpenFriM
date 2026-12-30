@@ -137,11 +137,21 @@ def _perfil(p, chave, P, F):
         p.drawLine(*F[0])
         _apagar(p, P[0] + QPointF(-8, -3), P[0] + QPointF(8, -3), 4)
         _txt(p, P[0] + QPointF(0, 28), "recorte", "#37474f")
-    elif chave in ("estr_perfil", "res_perfil"):
+    elif chave == "estr_perfil":
         a, b = F[0]
-        _poligono(p, [a + QPointF(0, -7), b + QPointF(0, -7), b + QPointF(0, 7), a + QPointF(0, 7)],
-                  "#1e88e5" if chave == "estr_perfil" else "#43a047", 160)
-        _txt(p, P[0] + QPointF(0, 30), "perfil 3D" if chave == "estr_perfil" else "resultado no perfil", "#37474f")
+        _poligono(p, [a + QPointF(0, -7), b + QPointF(0, -7), b + QPointF(0, 7), a + QPointF(0, 7)], "#1e88e5", 160)
+        _txt(p, P[0] + QPointF(0, 30), "perfil 3D", "#37474f")
+    elif chave == "res_perfil":                    # 29/dez: cena própria — as cores do resultado no perfil 3D
+        a, b = F[0]
+        d = (b - a) / 5
+        for k in range(5):                                   # trecho a trecho, cor da escala (azul → vermelho)
+            q = a + d * k
+            _poligono(p, [q + QPointF(0, -9), q + d + QPointF(0, -9), q + d + QPointF(0, 9), q + QPointF(0, 9)],
+                      CORES[k], 210)
+        _pen(p, "#37474f", 1.2)
+        for y in (-9, -4, 4, 9):                             # mesas e alma do perfil I
+            p.drawLine(a + QPointF(0, y), b + QPointF(0, y))
+        _txt(p, P[0] + QPointF(0, 34), "cores no perfil 3D", "#37474f")
 
 
 def _resultado(p, chave, P, F):
@@ -170,13 +180,29 @@ def _resultado(p, chave, P, F):
         for a in (F[0][0], F[2][1]):
             p.drawPolyline(QPolygonF([a + QPointF(-6, 0), a + QPointF(-1, 5), a + QPointF(8, -6)]))
         _txt(p, P[0] + QPointF(0, 26), "modelo ok", "#2e7d32")
-    elif chave in ("res_tensao", "razao", "figura_u"):
+    elif chave == "razao":
         for k, (a, b) in enumerate(F):
             _pen(p, CORES[(k * 2) % 5], 4.0)
             p.drawLine(a, b)
-        if chave == "razao":
-            _txt(p, P[0] + QPointF(0, 26), "0,82", "#37474f")
-    elif chave in ("res_esforco", "diagrama", "valores", "fadiga"):
+        _txt(p, P[0] + QPointF(0, 26), "0,82", "#37474f")
+    elif chave == "res_tensao":                    # 29/dez: gradiente em cada barra (antes = Figura de utilização)
+        for a, b in F:
+            for k in range(5):
+                _pen(p, CORES[(k + 1) % 5 if a.y() == b.y() else k], 4.0)
+                p.drawLine(a + (b - a) * (k / 5), a + (b - a) * ((k + 1) / 5))
+        _txt(p, P[0] + QPointF(0, 26), "σ von Mises", "#37474f")
+    elif chave == "figura_u":                      # utilização de cada barra em %
+        for (a, b), u, cor in zip(F, ("45%", "82%", "30%"), ("#43a047", "#fb8c00", "#43a047")):
+            _pen(p, cor, 4.0)
+            p.drawLine(a, b)
+            _txt(p, (a + b) / 2 + QPointF(0, -4), u, cor)
+    elif chave == "res_esforco":                   # 29/dez: barra colorida pelo esforço (antes = diagrama)
+        a, b = F[0]
+        for k in range(10):
+            _pen(p, CORES[min(4, int(4 * math.sin(math.pi * (k + 0.5) / 10) + 0.5))], 5.0)
+            p.drawLine(a + (b - a) * (k / 10), a + (b - a) * ((k + 1) / 10))
+        _txt(p, P[0] + QPointF(0, 30), "M3", "#37474f")
+    elif chave in ("diagrama", "valores", "fadiga"):
         a, b = F[0]
         if chave == "fadiga":
             _pen(p, "#8e24aa", 1.6)
@@ -188,9 +214,14 @@ def _resultado(p, chave, P, F):
             _txt(p, P[0] + QPointF(0, 38), "ciclos de tensão", "#8e24aa")
             return
         pts = [QPointF(a.x() + (b.x() - a.x()) * k / 20, a.y() + 36 * math.sin(math.pi * k / 20)) for k in range(21)]
-        _poligono(p, [a, *pts, b], "#ef5350", 90)
-        if chave == "valores":
-            _txt(p, pts[10] + QPointF(0, 18), "12,5 kN·m", "#b71c1c")
+        if chave == "valores":                     # só os números nos pontos da barra (sem o diagrama)
+            for k, v in ((3, "8,1"), (10, "12,5 kN·m"), (17, "8,1")):
+                q = QPointF(pts[k].x(), a.y())
+                p.setPen(Qt.NoPen), p.setBrush(QColor("#b71c1c")), p.drawEllipse(q, 2.5, 2.5)
+                p.setBrush(Qt.NoBrush)
+                _txt(p, q + QPointF(0, 22 if k == 10 else -6), v, "#b71c1c")
+        else:
+            _poligono(p, [a, *pts, b], "#ef5350", 90)
     elif chave == "legenda":
         for k in range(5):
             p.fillRect(QRectF(P[0].x() - 8, 20 + k * 18, 10, 18), QColor(CORES[4 - k]))
@@ -205,6 +236,33 @@ def _resultado(p, chave, P, F):
         _txt(p, P[0] + QPointF(34, 28), "abraçadeira", LARANJA)
 
 
+def _casca(p, chave, P, F):
+    """29/dez: Ver malha e Configurar cascas… com cena própria (antes repetiam Resultados: perfis e Chapa)."""
+    if chave == "ver_malha":
+        c = _cantos(F)
+        x0, y0, x1, y1 = c[0].x(), c[0].y(), c[2].x(), c[2].y()
+        _pen(p, "#5c6bc0", 1.0)
+        for k in range(1, 4):
+            x = x0 + (x1 - x0) * k / 4
+            p.drawLine(QPointF(x, y0), QPointF(x, y1))
+        for k in range(1, 3):
+            y = y0 + (y1 - y0) * k / 3
+            p.drawLine(QPointF(x0, y), QPointF(x1, y))
+        p.setBrush(QColor("#283593"))
+        for i in range(5):
+            for j in range(4):
+                p.drawEllipse(QPointF(x0 + (x1 - x0) * i / 4, y0 + (y1 - y0) * j / 3), 2.2, 2.2)
+        p.setBrush(Qt.NoBrush)
+        _txt(p, QPointF((x0 + x1) / 2, y1 + 22), "12 elementos", "#283593")
+    elif chave == "cfg_casca":
+        c = _cantos(F)
+        e = QPointF(9, -9)                                   # espessura vista em perspectiva
+        _poligono(p, [c[0], c[0] + e, c[1] + e, c[1]], "#78909c", 200)
+        _poligono(p, [c[1], c[1] + e, c[2] + e, c[2]], "#546e7a", 200)
+        _poligono(p, c, "#90caf9", 170)
+        _txt(p, (c[0] + c[2]) / 2 + QPointF(0, 6), "t = 8 mm", "#0d47a1")
+
+
 def desenhar_extra(p, chave, P, n, F):
     """Efeito da ferramenta depois do clique (nada antes)."""
     if n < 1:
@@ -212,4 +270,5 @@ def desenhar_extra(p, chave, P, n, F):
     _esboco(p, chave, P, F)
     _perfil(p, chave, P, F)
     _resultado(p, chave, P, F)
+    _casca(p, chave, P, F)
     _pen(p, CINZA, 1.0)

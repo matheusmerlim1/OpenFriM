@@ -1,11 +1,10 @@
 """Idioma do que é exibido (nucleo/idioma): tradução exata, modelos de f-string (com reordenação), pedaços,
 separador decimal por idioma, glossário de nomes do modelo, documentos (Word/SMath) e o português sem custo."""
-import time
-
 import pytest
 
 from nucleo import idioma as I
 from nucleo.idioma.motor import Tradutor
+from testes.cronometro import minimo
 
 
 @pytest.fixture
@@ -101,22 +100,21 @@ def test_variavel_de_ambiente_manda(lingua, monkeypatch):
 
 
 def test_tempo_de_carga_e_cache(lingua):
-    """~10 mil entradas + modelos indexados: carregar < 0,3 s; texto repetido vem do cache."""
+    """~10 mil entradas + modelos indexados: carregar < 0,3 s; texto repetido vem do cache. r66: vale o menor de 3
+    tempos (testes/cronometro.minimo) — uma medida só estourava sob carga (outros testes e agentes na máquina)."""
     exato = {f"Texto número {k} do programa": f"Program text {k}" for k in range(8000)}
     modelos = {f"Mensagem {k} com {{}} e {{}}": f"Message {k} with {{0}} and {{1}}" for k in range(3000)}
-    t0 = time.perf_counter()
+    assert minimo(lambda: Tradutor("en", exato, modelos, {"CHAPA": "PLATE"}), 3) < 0.3
+    novos = [Tradutor("en", exato, modelos, {"CHAPA": "PLATE"}) for _ in range(3)]   # 1ª tradução de cada um
+    assert minimo(lambda: novos.pop().t("Mensagem 2999 com 1,5 e CHAPA 10"), 3) < 0.05   # índice por prefixo
     tr = Tradutor("en", exato, modelos, {"CHAPA": "PLATE"})
-    assert time.perf_counter() - t0 < 0.3
-    t0 = time.perf_counter()
     assert tr.t("Mensagem 2999 com 1,5 e CHAPA 10") == "Message 2999 with 1.5 and PLATE 10"
-    assert time.perf_counter() - t0 < 0.05                           # índice por prefixo: não testa 3000 regex
-    t0 = time.perf_counter()
-    for _ in range(10000):
-        tr.t("Mensagem 2999 com 1,5 e CHAPA 10")
-    assert time.perf_counter() - t0 < 0.05
-    t0 = time.perf_counter()
-    lingua("en")                                                     # dicionários reais da pasta
-    assert time.perf_counter() - t0 < 0.3
+
+    def repetir():
+        for _ in range(10000):
+            tr.t("Mensagem 2999 com 1,5 e CHAPA 10")
+    assert minimo(repetir, 3) < 0.05
+    assert minimo(lambda: lingua("en"), 3) < 0.3                  # dicionários reais da pasta
 
 
 def test_word_traduzido_ao_gravar(lingua, tmp_path):

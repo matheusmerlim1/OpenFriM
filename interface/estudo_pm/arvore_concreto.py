@@ -13,7 +13,7 @@ def encher(arv, m) -> None:
     if not secs and not lajes:
         return
     pasta = arv._item(arv, f"Concreto — {len(secs)} seção(ões), {len(lajes)} laje(s)", ("grupo_concreto",))
-    pasta.setIcon(0, icone("pilar_concreto", 16))
+    pasta.setIcon(0, icone("pasta_concreto", 16))
     for nome in secs:
         s = m.secoes[nome]
         n = sum(1 for b in m.barras.values() if b["secao"] == nome)

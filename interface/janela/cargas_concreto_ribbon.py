@@ -12,6 +12,6 @@ DICA = ("Biblioteca de cargas padrão: pesos específicos (concreto, aço, madei
 def botoes_cargas_concreto(j, p, c):
     """Põe o botão no painel p da aba (o coordenador chama dentro da aba Concreto)."""
     from interface.cargas_pre_ui import abrir
-    j.ac_cargas_pre = c("distribuida", "Cargas pré-estabelecidas", lambda: abrir(j), DICA)
+    j.ac_cargas_pre = c("cargas_pre", "Cargas pré-estabelecidas", lambda: abrir(j), DICA, demo="distribuida")
     p.grande(j.ac_cargas_pre)
     return j.ac_cargas_pre

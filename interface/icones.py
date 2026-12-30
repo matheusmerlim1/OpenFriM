@@ -4,8 +4,10 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from interface.icones_concreto import _icone_concreto
+from interface.icones_detalhe import _icone_detalhe
 from interface.icones_extra import _icone_extra
 from interface.icones_perfil import _icone_perfil
+from interface.icones_unicos import _icone_unicos
 from interface.icones_otimizada import _icone_novo
 
 
@@ -165,12 +167,15 @@ def _desenhar(nome: str, tam: int) -> QPixmap:
         p.setFont(f)
         pen(cinza)
         p.drawText(QRectF(18, 1, 14, 11), Qt.AlignLeft, "+")
-    elif nome == "normal":
-        plano()
+    elif nome == "normal":                        # plano visto de frente (quadrado) e a normal apontando para quem
+        p.setBrush(QColor(120, 170, 230, 90))     # olha (⊙); 30/dez: era o plano em perspectiva, quase o "Plano"
+        pen(azul, 1.5)
+        p.drawRect(QRectF(5, 5, 22, 22))
+        p.setBrush(Qt.NoBrush)
         pen(laranja, 2.2)
-        p.drawLine(QPointF(16, 19), QPointF(16, 3))
+        p.drawEllipse(QPointF(16, 16), 6, 6)
         p.setBrush(laranja)
-        p.drawPolygon(QPolygonF([QPointF(16, 2), QPointF(12.5, 8), QPointF(19.5, 8)]))
+        p.drawEllipse(QPointF(16, 16), 2.4, 2.4)
         p.setBrush(Qt.NoBrush)
     elif nome in ("estr_perfil", "res_perfil"):              # viga I em perspectiva (cinza ou colorida)
         frente = [QPointF(3, 12), QPointF(13, 12), QPointF(13, 14.5), QPointF(9.2, 14.5), QPointF(9.2, 23.5),
@@ -189,6 +194,11 @@ def _desenhar(nome: str, tam: int) -> QPixmap:
         p.drawPolygon(QPolygonF([QPointF(13, 12), QPointF(13, 14.5), QPointF(29, 6.5), QPointF(29, 4)]))
         p.setBrush(QColor("#78909c") if nome == "estr_perfil" else QColor("#90caf9"))
         p.drawPolygon(QPolygonF(frente))
+        if nome == "res_perfil":                              # barra de cores da legenda (30/dez: ≠ Estrutura)
+            for i, c in enumerate(("#d50000", "#ffd600", "#00c853", "#2962ff")):
+                p.setBrush(QColor(c))
+                pen(cinza, 0.8)
+                p.drawRect(QRectF(22, 13 + 4 * i, 6, 4))
     elif nome in ("estr_linha", "res_linha"):                 # só o eixo (linhas), com nós
         if nome == "res_linha":
             for k, c in enumerate(("#2962ff", "#00c853", "#ffd600", "#ff6d00", "#d50000")):
@@ -274,7 +284,9 @@ def _desenhar(nome: str, tam: int) -> QPixmap:
             p.drawPolygon(QPolygonF([QPointF(x, 26), QPointF(x - 4, 30), QPointF(x + 4, 30)]))
         pen(QColor("#2e7d32"), 3.4)
         p.drawPolyline(QPolygonF([QPointF(15, 18), QPointF(21, 24), QPointF(30, 12)]))
-    elif not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) and \
+    elif not _icone_detalhe(nome, p, pen, ponto, azul, cinza, laranja) and \
+            not _icone_unicos(nome, p, pen, ponto, azul, cinza, laranja) and \
+            not _icone_perfil(nome, p, pen, ponto, azul, cinza, laranja) and \
             not _icone_concreto(nome, p, pen, ponto, azul, cinza, laranja) and \
             not _icone_novo(nome, p, pen, ponto, azul, cinza, laranja):
         _icone_extra(nome, p, pen, ponto, azul, cinza, laranja)

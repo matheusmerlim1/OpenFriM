@@ -58,7 +58,7 @@ def test_ponto_vista_base_fixa():
         r, u = P.base(nome)
         p = np.array([123.4, -56.7, 890.1])
         assert P.ponto_vista(nome, p) == (float(p @ r), float(p @ u))
-    r, _ = P._base_fixa("iso")
+    r, _ = P._base_fixa("iso", P._ISO[0])            # detalhamento-6: a base iso depende da direção
     assert not r.flags.writeable
 
 

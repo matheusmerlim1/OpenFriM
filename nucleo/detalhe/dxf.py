@@ -20,6 +20,7 @@ ALINHA = {"eb": "BOTTOM_LEFT", "cb": "BOTTOM_CENTER", "db": "BOTTOM_RIGHT", "em"
 PESO = {PR.FINA: 13, PR.MEDIA: 25, PR.GROSSA: 50}
 PESOS_DXF = (0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211)
 ESPACO_FOLHAS = 50.0
+LTSCALE_CENTRO = 5.0          # CENTER do ezdxf (traço 1,25 + 0,25 …) × 5 ≈ traço-ponto de 8 mm do papel
 
 
 def _peso(e: float) -> int:
@@ -73,8 +74,10 @@ def _prims(msp, g, ox, oy, lotes=None):
         t = p[0]
         if t == "l":
             msp.add_line((ox + p[1], oy + p[2]), (ox + p[3], oy + p[4]), dxfattribs=dict(at, lineweight=_peso(p[5])))
-        elif t in ("ls", "lc"):
+        elif t in ("ls", "lc", "le"):
             a2 = dict(at, lineweight=_peso(p[2]))
+            if t == "le":                                   # eixo/linha de centro: traço-ponto, camada própria
+                a2.update(layer="EIXOS", linetype="CENTER", ltscale=LTSCALE_CENTRO)
             if t == "lc":                                   # lote com cor própria (perfil colorido por família)
                 a2["true_color"] = int(str(p[3]).lstrip("#"), 16)
             segs = p[1].reshape(-1, 2, 2)
@@ -123,6 +126,7 @@ def documento(des, lotes: _Lotes | None = None):
     doc.styles.add("OPENFRIM", font="arial.ttf")
     for nome in PR.CAMADAS:
         doc.layers.add(nome)
+    doc.layers.get("EIXOS").dxf.linetype = "CENTER"
     msp = doc.modelspace()
     ox = 0.0
     for k, fo in enumerate(des.folhas):

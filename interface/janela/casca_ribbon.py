@@ -15,14 +15,17 @@ DICAS = {"barras": ("Barras (beam): cada membro é um elemento de barra com as p
                     "sempre, com todos os motores e análises e a verificação pela norma."),
          "cascas": ("Cascas (shell): cada membro vira cascas pelas superfícies médias do perfil (mesas, alma, "
                     "paredes do tubo), como o SOLIDWORKS; mostra tensões locais (von Mises por face) e a malha. Só "
-                    "o solver interno tem casca: 1ª ordem, 2ª ordem e flambagem. Ajuste em Configurar cascas…")}
+                    "o solver interno tem casca: 1ª ordem, 2ª ordem e flambagem. Ajuste em Configurar cascas…"),
+         "inteligente": ("Inteligente: a estrutura em barras e as ligações (e os trechos mais tensionados) em cascas, "
+                         "com a geometria real da ligação, num só cálculo. Automático, tudo casca, tudo barra ou "
+                         "escolher as partes em Configurar cascas…")}
 
 
 def combo_modelo(j, p) -> QComboBox:
     """Combo "Modelo de análise" (antes do Análise; a faixa o põe em botoes())."""
     cb = j.cb_modelo = QComboBox()
     for k, v in CC.MODELOS.items():
-        cb.addItem(v.split(" (")[0], k)                 # "Barras" / "Cascas" (a dica diz beam / shell)
+        cb.addItem(v.split(" (")[0], k)                 # "Barras" / "Cascas" / "Inteligente" (a dica diz o resto)
         cb.setItemData(cb.count() - 1, DICAS[k], Qt.ToolTipRole)
     cb.setToolTip(DICAS["barras"])
     cb.currentIndexChanged.connect(lambda _: mudar(j))
@@ -35,13 +38,13 @@ def botoes(j, p, c) -> None:
     """Grupo "Modelo" (casca-2, 27/dez — a faixa da aba 6 compactava em 1280/1366 px com o combo e mais uma coluna de
     2 botões): o combo com o Ver malha embaixo, na mesma coluna; Configurar cascas… numa coluna que só aparece em
     CASCAS (em BARRAS não tem o que configurar)."""
-    j.ac_cfg_casca = c("chapa", "Configurar cascas…", lambda: abrir_config(j),
+    j.ac_cfg_casca = c("casca_config", "Configurar cascas…", lambda: abrir_config(j),
                        "Cascas da análise: cada barra (por parede) e cada área — espessura, material, Fina/Espessa, "
                        "superfície de referência, tamanho da malha; editar uma, várias ou todas; criar, excluir, "
-                       "regerar automático")
-    j.ac_ver_malha = c("res_perfil", "Ver malha", lambda: None,
+                       "regerar automático", demo="chapa")
+    j.ac_ver_malha = c("ver_malha", "Ver malha", lambda: None,
                        "Mostra a malha da análise: elementos e nós das cascas (com a qualidade) e a divisão das "
-                       "barras em elementos (nós de junta e intermediários) — só na tela")
+                       "barras em elementos (nós de junta e intermediários) — só na tela", demo="res_perfil")
     j.ac_ver_malha.setCheckable(True)
     j.ac_ver_malha.toggled.connect(lambda on: _ver_malha(j, on))
     grupo = QWidget()
@@ -53,7 +56,8 @@ def botoes(j, p, c) -> None:
     bt.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
     v.addWidget(bt, 0, Qt.AlignLeft)
     p.widget(grupo, "Modelo")                           # "Modelo de análise" (curto: a faixa cabe em 1280 px)
-    j.col_cfg_casca = p.coluna([j.ac_cfg_casca])
+    j.col_cfg_casca = p.grande(j.ac_cfg_casca)          # 29/dez: grande e com o nome ("não tem o botão para
+    #                                                     configurar a casca" — compactado, era só um ícone pequeno)
     _habilitar(j)
 
 
@@ -65,13 +69,16 @@ def _ver_malha(j, on):
 def _habilitar(j) -> None:
     cb = getattr(j, "cb_modelo", None)
     if cb is not None and hasattr(j, "ac_cfg_casca"):
-        em = cb.currentData() == "cascas"
+        em = cb.currentData() in ("cascas", "inteligente")
         j.ac_cfg_casca.setEnabled(em)
         cb.setToolTip(DICAS.get(cb.currentData(), ""))
         col = getattr(j, "col_cfg_casca", None)
         if col is not None and col.isVisibleTo(col.parentWidget()) != em:
             col.setVisible(em)
             _recompactar(col)
+        from interface.janela.casca_face import mostrar
+        if mostrar(j, em):                              # casca-4: Face da casca na aba 7, só em Cascas
+            _recompactar(j.col_face_casca)
 
 
 def _recompactar(w) -> None:
@@ -110,11 +117,15 @@ def mudar(j) -> None:
     filtrar(j)
     if not getattr(j, "proj", None) or CC.modelo(j.proj.sap) == modelo:
         return
+    if hasattr(j, "marco"):
+        j.marco()                                       # r49: Ctrl+Z volta ao modelo de análise de antes
     CC.definir_modelo(j.proj.sap, modelo)
     j.proj.atualizar()
     j.modificado = True
     j.log(f"Modelo de análise: {CC.MODELOS[modelo]}" + (" — as barras viram cascas pelas superfícies médias do "
-                                                        "perfil; motor: solver interno" if modelo == "cascas" else ""))
+                                                        "perfil; motor: solver interno" if modelo == "cascas" else
+                                                        " — barras no vão, ligações em casca; motor: solver interno"
+                                                        if modelo == "inteligente" else ""))
     j.desenhar()
 
 
@@ -129,6 +140,24 @@ def sincronizar(j) -> None:
     j.cb_modelo.blockSignals(True)
     j.cb_modelo.setCurrentIndex(max(0, j.cb_modelo.findData(CC.modelo(m))))
     j.cb_modelo.blockSignals(False)
+    filtrar(j)
+    d = getattr(j, "dlg_cascas", None)                # casca-4: desfazer/reabrir com o painel aberto
+    if d is not None and d.isVisible():
+        d.recarregar()
+
+
+def refletir(j) -> None:
+    """Modelo trocado por fora do combo (desfazer/refazer): o combo e as listas mostram o do modelo (r49: depois do
+    Ctrl+Z o combo ficava em Cascas com o modelo em Barras, e a Análise só com as de casca)."""
+    d = getattr(j, "dlg_cascas", None)
+    if d is not None and d.isVisible() and getattr(j, "proj", None):
+        d.recarregar()                                  # Configurar cascas… aberto: mostra os ajustes desfeitos
+    cb = getattr(j, "cb_modelo", None)
+    if cb is None or not getattr(j, "proj", None) or cb.currentData() == CC.modelo(j.proj.sap):
+        return
+    cb.blockSignals(True)
+    cb.setCurrentIndex(max(0, cb.findData(CC.modelo(j.proj.sap))))
+    cb.blockSignals(False)
     filtrar(j)
 
 

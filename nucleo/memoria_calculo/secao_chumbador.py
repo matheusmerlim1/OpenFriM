@@ -46,7 +46,7 @@ def _figuras(doc, proj, res: list[dict]) -> None:
         return
     with tempfile.TemporaryDirectory(prefix="openfrim-chumb-") as tmp:
         try:
-            png, _ = F.planta(proj.sap, res, cfgs, Path(tmp) / "planta.png")
+            png, _ = F.planta(proj.sap, res, cfgs, Path(tmp) / "planta.png", proj)
         except (ValueError, KeyError, IndexError):
             png = None
         doc.figura(png, "Planta das bases — chumbadores: grupo ou apoio (configuração) — razão adotada")
@@ -55,7 +55,7 @@ def _figuras(doc, proj, res: list[dict]) -> None:
                    [[c["letra"], c["texto"], _apoios(c), _br(c["razao"], 3)] for c in cfgs], dividir=False)
         for c in cfgs:
             try:
-                png = F.croqui(c, Path(tmp) / f"croqui_{c['letra']}.png")
+                png = F.croqui(c, Path(tmp) / f"croqui_{c['letra']}.png", proj)
             except (ValueError, KeyError, IndexError):
                 continue
             doc.figura(png, f"Configuração {c['letra']} — planta e corte da base (desenho próprio, cotas em mm)",

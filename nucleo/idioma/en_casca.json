@@ -1,5 +1,6 @@
 {
  "exato": {
+  "Cascas": "Shells",
   "Configurar cascas": "Configure shells",
   "Geral (malha e padrões)": "General (mesh and defaults)",
   "Elemento das barras": "Member element size",
@@ -53,7 +54,10 @@
   "aba horizontal": "horizontal leg",
   "aba vertical": "vertical leg",
   "alma": "web",
-  "tubo": "tube"
+  "tubo": "tube",
+  "Barras (beam): cada membro é um elemento de barra com as propriedades do perfil — a análise de sempre, com todos os motores e análises e a verificação pela norma.": "Members (beam): each member is a frame element with the section properties — the usual analysis, with all engines and analyses and the code check.",
+  "Excluir casca": "Delete shell",
+  "as barras viram cascas pelas superfícies médias do perfil; motor: solver interno": "the members become shells along the mid-surfaces of the section; engine: internal solver"
  },
  "modelos": {
   "{} item(ns): barras com as paredes da seção e áreas de casca. Modelo de análise: {}.": "{0} item(s): members with the section walls and shell areas. Analysis model: {1}.",

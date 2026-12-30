@@ -45,8 +45,11 @@ def _icone_resultados(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
         T = QPolygonF([QPointF(4, 13), QPointF(11, 6), QPointF(25, 6), QPointF(18, 13)])         # superior (XY)
         D = QPolygonF([QPointF(18, 13), QPointF(25, 6), QPointF(25, 20), QPointF(18, 27)])       # direita (YZ)
         face = {"vista_xz": F, "vista_xy": T, "vista_yz": D}.get(nome)
+        cores_iso = {id(F): QColor(100, 181, 246, 170), id(T): QColor(129, 199, 132, 170),
+                     id(D): QColor(239, 154, 154, 170)}               # 3D: as três faces, cada uma na cor do eixo
         for poli in (F, T, D):
-            p.setBrush(QColor(66, 165, 245, 170) if poli is face else QColor(236, 239, 241, 200))
+            p.setBrush(cores_iso[id(poli)] if nome == "vista_iso" else
+                       QColor(66, 165, 245, 170) if poli is face else QColor(236, 239, 241, 200))
             pen(cinza, 1.2)
             p.drawPolygon(poli)
         vx, vy, vz = QColor("#d32f2f"), QColor("#2e7d32"), QColor("#1565c0")
@@ -70,6 +73,13 @@ def _icone_resultados(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
             seta(vy, o, QPointF(15, 16) if nome != "vista_yz" else QPointF(14, 17))
         if "z" in eixos:
             seta(vz, o, QPointF(4, 1))
+        if nome == "vista_iso":                    # 3D: a órbita (girar à vontade) em volta do cubo
+            pen(laranja, 2.0)
+            p.drawArc(QRectF(1, 9, 30, 12), 200 * 16, 220 * 16)
+            p.setBrush(laranja)
+            p.setPen(Qt.NoPen)
+            p.drawPolygon(QPolygonF([QPointF(29, 11), QPointF(24, 9.5), QPointF(27.5, 14.5)]))
+            p.setBrush(Qt.NoBrush)
     elif nome == "razao":                                  # barra pintada pelas faixas do SAP (verde → vermelho)
         for k, c in enumerate(("#00e5ff", "#43a047", "#fdd835", "#fb8c00", "#e53935")):
             pen(QColor(c), 5.0)
@@ -124,12 +134,19 @@ def _icone_resultados(nome, p, pen, ponto, azul, cinza, laranja) -> bool:
                                  QPointF(14, 9), QPointF(6, 9)]))
         p.setBrush(Qt.NoBrush)
         ponto(16, 5)
-    elif nome == "material":
-        p.setBrush(QColor("#b0bec5"))
-        pen(cinza, 1.2)
-        p.drawPolygon(QPolygonF([QPointF(4, 22), QPointF(12, 14), QPointF(28, 14), QPointF(20, 22)]))
-        p.drawPolygon(QPolygonF([QPointF(4, 22), QPointF(20, 22), QPointF(20, 27), QPointF(4, 27)]))
+    elif nome == "material":          # corpo de prova de tração (osso) e o grau do aço — não lembra chapa (29/dez)
+        p.setBrush(QColor("#90caf9"))
+        pen(azul, 1.3)
+        p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in (
+            (2, 3), (9, 3), (12, 7), (20, 7), (23, 3), (30, 3), (30, 15), (23, 15), (20, 11), (12, 11), (9, 15),
+            (2, 15))]))
         p.setBrush(Qt.NoBrush)
+        f = p.font()
+        f.setPixelSize(12)
+        f.setBold(True)
+        p.setFont(f)
+        pen(laranja)
+        p.drawText(QRectF(0, 16, 32, 15), Qt.AlignCenter, "A36")
     elif nome in ("combinacao", "padrao"):
         f = p.font()
         f.setPixelSize(12 if nome == "combinacao" else 14)

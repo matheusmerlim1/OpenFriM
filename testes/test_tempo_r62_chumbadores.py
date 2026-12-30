@@ -15,7 +15,7 @@ RES = {"ligacao": "ressalto", "n": 4, "raio": 100 * math.sqrt(2), "tipo": "pre",
        "hef": 200, "fc": 25, "bx": 300, "by": 300, "hp": 300, "laje": 150}
 
 
-def _antiga(ch, f, out, da, abrg, pre):
+def _antiga(ch, f, out, da, abrg, pre, kc=False):      # r63: kc = chave já feita (não usada aqui)
     P = f["P"]
     out["lateral"] = None
     if pre and abrg > 0:
@@ -66,7 +66,12 @@ def test_ressalto_igual_e_feito_uma_vez(monkeypatch):
 def test_chave_sem_valor_simples_nao_guarda():
     ch = CH.normalizar(RES)
     assert A._chave_fixos(ch, np.zeros((2, 2)), 15.9, 100.0, True) is not None
-    assert A._chave_fixos({**ch, "x": [1.0]}, np.zeros((2, 2)), 15.9, 100.0, True) is None
+    assert A._chave_fixos({**ch, "x": {"a": 1.0}}, np.zeros((2, 2)), 15.9, 100.0, True) is None
+    assert A._chave_fixos({**ch, "x": [np.zeros(2)]}, np.zeros((2, 2)), 15.9, 100.0, True) is None
+    # r63: lista de escalares (pontos do grupo de ressalto) entra na chave, exata
+    assert A._chave_fixos({**ch, "x": [1.0]}, np.zeros((2, 2)), 15.9, 100.0, True) is not None
+    assert A._chave_fixos({**ch, "x": [[0.0]]}, np.zeros((2, 2)), 1, 1, True) != \
+        A._chave_fixos({**ch, "x": [[-0.0]]}, np.zeros((2, 2)), 1, 1, True)
     assert A._chave_fixos({**ch, "hef": 200}, np.zeros((2, 2)), 1, 1, True) != \
         A._chave_fixos({**ch, "hef": 200.0}, np.zeros((2, 2)), 1, 1, True)
 

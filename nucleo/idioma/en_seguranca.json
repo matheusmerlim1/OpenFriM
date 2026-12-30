@@ -1,0 +1,27 @@
+{
+ "exato": {
+  "sem acesso à assinatura do pacote": "no access to the package signature",
+  "manifesto sem a lista de arquivos": "manifest without the file list",
+  "manifesto grande demais": "manifest too large",
+  "chave pública do OpenFriM ainda não configurada": "OpenFriM public key not configured yet",
+  "assinatura malformada": "malformed signature",
+  "a assinatura é de outro arquivo": "the signature belongs to another file",
+  "assinatura não confere com a chave do OpenFriM": "signature does not match the OpenFriM key",
+  "o arquivo não é o que foi assinado (SHA-256 diferente)": "the file is not the one that was signed (different SHA-256)",
+  "assinatura grande demais": "signature too large",
+  "o arquivo não tem nenhuma tabela 'TABLE:' — não é um arquivo de texto do SAP2000 (.$2k/.s2k) ou está corrompido": "the file has no 'TABLE:' table — it is not an SAP2000 text file (.$2k/.s2k) or it is corrupted"
+ },
+ "modelos": {
+  "Atualização recusada: {}. Nada foi instalado.": "Update refused: {0}. Nothing was installed.",
+  "Arquivos do OpenFriM alterados ou corrompidos ({}). Reinstale pela página oficial do programa.": "OpenFriM files changed or corrupted ({0}). Reinstall from the program's official page.",
+  "{}: caminho inválido no manifesto": "{0}: invalid path in the manifest",
+  "{}: alterado": "{0}: changed",
+  "{}: faltando": "{0}: missing",
+  "arquivo {} grande demais ({} MB; limite {} MB) — não parece um modelo do SAP2000 em texto": "file {0} too large ({1} MB; limit {2} MB) — it does not look like an SAP2000 text model",
+  "falta o campo '{}' numa linha do arquivo — arquivo incompleto ou corrompido": "field '{0}' missing in a line of the file — incomplete or corrupted file",
+  "dado do OpenFriM ilegível no arquivo (JSON: {}) — arquivo corrompido": "unreadable OpenFriM data in the file (JSON: {0}) — corrupted file",
+  "valor inválido no arquivo ({}: {}) — arquivo corrompido ou editado à mão": "invalid value in the file ({0}: {1}) — corrupted or hand-edited file",
+  "nó {}: coordenada não finita depois da conversão de unidades — arquivo corrompido": "joint {0}: non-finite coordinate after unit conversion — corrupted file",
+  "tabela \"{}\", registro {}: {}={} não é um número finito — arquivo corrompido ou editado à mão; corrija o valor e abra de novo": "table \"{0}\", record {1}: {2}={3} is not a finite number — corrupted or hand-edited file; fix the value and open it again"
+ }
+}

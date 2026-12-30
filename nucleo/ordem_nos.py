@@ -64,15 +64,22 @@ def ordem(A, splu, nos=None) -> np.ndarray | None:
         return None
     g = grupos(A)
     ng = int(g.max()) + 1 if n else 0
+    pelos_nos = False
     if ng > n // 2 and nos is not None and len(nos) == n:
         g = np.unique(np.asarray(nos), return_inverse=True)[1].ravel()
         ng = int(g.max()) + 1 if n else 0
+        pelos_nos = True
     if ng > n // 2:
         return None
-    rep = np.empty(ng, np.int64)
-    rep[g] = np.arange(n)                                     # uma coluna de cada grupo (o padrão é o mesmo)
-    c = A[:, rep].tocoo()
-    C = coo_matrix((np.full(c.nnz, -1.0), (g[c.row], c.col)), shape=(ng, ng)).tocsr()
+    if pelos_nos:       # tempo r66: os GDL de um nó têm padrões DIFERENTES — o grafo é a união de todas as colunas
+        c = A.tocoo()   # (com uma coluna por nó, a de um GDL só com a diagonal deixava o nó sem vizinhos e a MMD
+        C = coo_matrix((np.full(c.nnz, -1.0), (g[c.row], g[c.col])), shape=(ng, ng)).tocsr()    # sem rumo:
+        del c           # chapa com furo, malha uniforme de 15 mm, 40 mil GDL: 66 s → <1 s a fatoração)
+    else:
+        rep = np.empty(ng, np.int64)
+        rep[g] = np.arange(n)                                 # uma coluna de cada grupo (o padrão é o mesmo)
+        c = A[:, rep].tocoo()
+        C = coo_matrix((np.full(c.nnz, -1.0), (g[c.row], c.col)), shape=(ng, ng)).tocsr()
     C.data[:] = -1.0                                          # soma dos repetidos → só o padrão
     C = (C + diags(np.asarray(abs(C).sum(axis=1)).ravel() * 2.0 + 1.0)).tocsc()     # diagonal dominante
     perm = perm_mmd(C)

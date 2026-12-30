@@ -124,8 +124,9 @@ def test_png_da_planta_sem_textos_sobrepostos(caso, tmp_path):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
-    from nucleo.memoria_calculo import secao_chumbador_fig as F
+    from nucleo.memoria_calculo import figura_guardada as FG, secao_chumbador_fig as F
     p, res, cfgs = caso
+    FG._sessao.clear()                     # r63: a planta já desenhada nesta sessão não passa pelo savefig
     capturadas = []
     salvar = plt.Figure.savefig
 

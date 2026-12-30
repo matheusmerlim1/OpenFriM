@@ -89,7 +89,7 @@ def orcamento_mb() -> float:
     return ram if job is None else min(ram, job)
 
 
-def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
+def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None, gdl_cascas: int = 0) -> float:
     """Estimativa folgada da memória de UMA rodada: a fatoração esparsa de pórtico (SuperLU, COLAMD) ocupou ~5 kB
     por GDL no andaime de 90 mil GDL (440 MB); 8 kB por GDL com a matriz e os vetores, mais o processo do motor.
     OpenSees 1ª ordem (UmfPack, medido 18/dez no processo em lote): pico de memória física 185 MB com 48 mil GDL e
@@ -99,13 +99,17 @@ def mb_por_rodada(n_gdl: int, motor: str, analise: str | None = None) -> float:
     sequência, 2,85 GB em 3 e em 5 threads (medido 23/dez). Interno 2ª ordem (r31, memória reservada — a que o
     limite de 1/6 conta — de uma rodada acima da base, andaimes de 8,8 a 60 mil GDL): ~15,6 kB por GDL (o SuperLU
     reserva conforme os termos de K + KG, que guarda os zeros dos blocos desde a r30); r32, LU pela ordem dos nós
-    sem os zeros (nucleo/ordem_nos): ~6,8 kB por GDL (17 e 46 mil GDL) → 9 kB por GDL + 50 MB."""
+    sem os zeros (nucleo/ordem_nos): ~6,8 kB por GDL (17 e 46 mil GDL) → 9 kB por GDL + 50 MB. Tempo r65: os GDL dos
+    nós de CASCA (gdl_cascas, parte de n_gdl) reservam muito mais no SuperLU — 26 a 34 kB por GDL medidos (14 a 34
+    mil GDL, perfis convertidos em cascas) → 40 kB por GDL; com 9 kB a verificação em 2ª ordem do modelo em cascas
+    rodava 4 LU de ~1 GB juntas."""
     if motor == "opensees" and analise == "1a":
         return 100.0 + 0.0045 * n_gdl
     if motor == "interno" and analise == "1a":   # a fatoração é uma só (guardada na estrutura): cada thread a mais
         return 50.0 + 0.002 * n_gdl            # ~100 MB no andaime de 112 mil GDL (medido 23/dez; 2 kB/GDL ≥ 2×)
     if motor == "interno" and analise == "2a":   # uma LU de K + KG por thread (a da iteração anterior já solta)
-        return 50.0 + 0.009 * n_gdl
+        c = min(max(gdl_cascas, 0), n_gdl)
+        return 50.0 + 0.009 * (n_gdl - c) + 0.040 * c
     base = {"opensees": 150.0, "code_aster": 600.0, "pynite": 300.0}.get(motor, 50.0)
     return base + 0.008 * n_gdl * (4.0 if motor == "pynite" else 1.0)
 

@@ -22,7 +22,8 @@ import json
 
 from .sap.chapas_sap import TOL as TOL_PADRAO
 
-MODELOS = {"barras": "Barras (beam)", "cascas": "Cascas (shell)"}
+MODELOS = {"barras": "Barras (beam)", "cascas": "Cascas (shell)",
+           "inteligente": "Inteligente (barras + ligações em casca)"}      # casca-5: nucleo/casca_inteligente
 FORMULACOES = {"espessa": "Espessa (Mindlin, com cortante)", "fina": "Fina (Kirchhoff, sem cortante)"}
 REFERENCIAS = {"meio": "Plano médio", "topo": "Face de cima (topo)", "fundo": "Face de baixo (fundo)",
                "razao": "Razão especificada"}
@@ -31,7 +32,7 @@ ANALISES_CASCA = ("1a", "2a", "flamb")
 FATOR_FINA = 1.0e3            # Fina: rigidez ao cortante × 1 000 (MITC4 não trava: tende à solução de Kirchhoff)
 K_MODELO, K_FORM, K_REF, K_RAZAO, K_TOL, K_AREAS = ("AnaliseModelo", "CascaForm", "CascaRef", "CascaRazao",
                                                     "CascaTol", "CascaAreas")
-CAMPOS_AREA = ("t", "form", "ref", "razao", "mat", "malha", "inv")
+CAMPOS_AREA = ("t", "form", "ref", "razao", "mat", "malha", "inv", "forma")
 
 
 def _v(m) -> dict:
@@ -44,11 +45,16 @@ def _v(m) -> dict:
 def modelo(m) -> str:
     """"barras" (padrão) ou "cascas"."""
     x = str(_v(m).get(K_MODELO, "") or "").lower()
-    return "cascas" if x == "cascas" else "barras"
+    return x if x in MODELOS else "barras"
 
 
 def em_cascas(m) -> bool:
-    return modelo(m) == "cascas"
+    """CASCAS ou INTELIGENTE (modelo misto), menos o inteligente "tudo barra" (= Barras, os mesmos números)."""
+    md = modelo(m)
+    if md == "inteligente":
+        from .casca_inteligente import so_barras
+        return not so_barras(m)
+    return md == "cascas"
 
 
 def definir_modelo(m, nome: str) -> None:
@@ -159,6 +165,8 @@ def definir_area(m, k: int, **campos) -> None:
         raise ValueError(f"campos {sorted(errado)}: use {', '.join(CAMPOS_AREA)}")
     if campos.get("form") not in (None, *FORMULACOES) or campos.get("ref") not in (None, *REFERENCIAS):
         raise ValueError("formulação ou superfície de referência inválida")
+    if campos.get("forma") not in (None, "", "quad", "tri", "misto"):
+        raise ValueError(f"forma do elemento {campos['forma']!r}: use quad, tri ou misto")
     if campos.get("mat") not in (None, "") and campos["mat"] not in m.materiais:
         raise ValueError(f"material {campos['mat']!r} não existe")
     for c in ("t", "malha"):
@@ -253,12 +261,12 @@ def aplicar(m, mod) -> None:
 # ---- o que a análise em casca faz -----------------------------------------------------------------------------------
 def motores(modelo_: str, instalados: dict) -> dict:
     """Motores que o modelo de análise aceita (dos instalados)."""
-    if modelo_ != "cascas":
+    if modelo_ not in ("cascas", "inteligente"):
         return dict(instalados)
     return {k: v for k, v in instalados.items() if k in MOTORES_CASCA}
 
 
 def analises(modelo_: str, todas: dict) -> dict:
-    if modelo_ != "cascas":
+    if modelo_ not in ("cascas", "inteligente"):
         return dict(todas)
     return {k: v for k, v in todas.items() if k in ANALISES_CASCA}

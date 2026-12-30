@@ -118,3 +118,52 @@ def propriedades_cota(ed, d: dict):
     res = formulario(ed, I.t("Propriedades da cota"), campos)
     if res is not None:
         AF.props_cota(ed, r["id"], **{k: res[k] for k in ("prefixo", "texto", "tol", "sufixo", "modo") if k in res})
+
+
+def escolha_automatico(ed, atual: dict) -> dict | None:
+    """Diálogo do Gerar automático (nucleo/detalhe/automatico): grupos Folhas, Vistas de plano, Detalhes e notas,
+    Formato e escala → ✓ Gerar. ed.pedir_form (testes) responde no lugar da janela."""
+    from PySide6.QtWidgets import QGroupBox, QVBoxLayout
+    from nucleo.detalhe import automatico as AU, projecao as P
+    if getattr(ed, "pedir_form", None) is not None:
+        r = ed.pedir_form(I.t("Gerar automático"), dict(atual))
+        return None if r is None else AU.normalizar({**atual, **r})
+    dlg = QDialog(ed)
+    dlg.setWindowTitle(I.t("Gerar automático"))
+    lay = QVBoxLayout(dlg)
+    ws: dict = {}
+
+    def grupo(titulo, chaves):
+        g = QGroupBox(I.t(titulo))
+        fl = QFormLayout(g)
+        for k, rot, w in chaves:
+            ws[k] = w
+            fl.addRow(w) if isinstance(w, QCheckBox) and not rot else fl.addRow(I.t(rot), w)
+        lay.addWidget(g)
+
+    def caixa(rot, val):
+        w = QCheckBox(I.t(rot))
+        w.setChecked(bool(val))
+        return w
+    grupo("Folhas", [(k, "", caixa(AU.ROTULOS[k], atual[k])) for k in ("conjunto", "geral", "unica")])
+    grupo("Vistas de plano", [("v:" + p, "", caixa(P.NOMES[p], p in atual["vistas"])) for p in AU.PLANOS])
+    grupo("Detalhes e notas", [(k, "", caixa(AU.ROTULOS[k], atual[k])) for k in ("ligacoes", "notas")])
+    fm, es = QComboBox(), QComboBox()
+    for v, t in [("", I.t("Automático"))] + [(f, f) for f in F.BASE]:
+        fm.addItem(t, v)
+    for v, t in _escalas(atual["escala"]):
+        es.addItem(t, v)
+    fm.setCurrentIndex(max(0, fm.findData(atual["formato"])))
+    es.setCurrentIndex(max(0, es.findData(atual["escala"])))
+    grupo("Formato e escala", [("formato", AU.ROTULOS["formato"], fm), ("escala", AU.ROTULOS["escala"], es)])
+    bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    bb.button(QDialogButtonBox.Ok).setText("✓ " + I.t("Gerar"))
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    lay.addWidget(bb)
+    if dlg.exec() != QDialog.Accepted:
+        return None
+    out = {k: w.isChecked() for k, w in ws.items() if isinstance(w, QCheckBox) and not k.startswith("v:")}
+    out["vistas"] = [p for p in AU.PLANOS if ws["v:" + p].isChecked()]
+    out["formato"], out["escala"] = fm.currentData(), es.currentData()
+    return AU.normalizar(out)

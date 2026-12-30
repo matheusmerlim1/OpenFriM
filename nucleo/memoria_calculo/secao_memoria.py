@@ -30,7 +30,8 @@ _MAX_FEITAS = 64
 
 def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
     """Desenho cotado da seção (PNG). O mesmo nome, seção e idioma na sessão: os bytes do desenho já feito (o
-    desenvolvimento dv sai da própria seção; ~70 ms por figura no matplotlib, rodada 29 de tempo)."""
+    desenvolvimento dv sai da própria seção; ~70 ms por figura no matplotlib, rodada 29 de tempo); noutra sessão, do
+    cache em disco da memória (figura_guardada, r63)."""
     from nucleo.hash_estavel import NaoHashavel, hash_conteudo
     from nucleo.idioma import atual
     try:
@@ -41,7 +42,10 @@ def figura(nome: str, s: dict, dv: SP.Desenvolvimento, arq: Path) -> Path:
     if dados is not None:
         Path(arq).write_bytes(dados)
         return arq
-    _desenhar(nome, s, dv, arq)
+    import sys
+    from nucleo.memoria_calculo import figura_guardada as FG     # r63: e no cache em disco da memória
+    chd = FG.chave("secao_memoria", (nome, s, dv), (sys.modules[__name__],)) if ch is not None else None
+    FG.guardada(None, chd, arq, lambda a: _desenhar(nome, s, dv, a), sessao=False)
     if ch is not None:
         if len(_FEITAS) >= _MAX_FEITAS:
             _FEITAS.pop(next(iter(_FEITAS)))

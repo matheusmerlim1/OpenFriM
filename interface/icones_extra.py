@@ -12,10 +12,20 @@ def _icone_extra(nome, p, pen, ponto, azul, cinza, laranja):
     if nome == "linha_centro":
         pen(azul, 2.0, tracejado)
         p.drawLine(QPointF(5, 27), QPointF(27, 5))
-    elif nome == "linha_meio":
-        pen(azul, 2.4)
-        p.drawLine(QPointF(5, 27), QPointF(27, 5))
-        ponto(16, 16)
+    elif nome == "linha_meio":                    # linha deitada que nasce do meio: o meio marcado e as duas metades
+        pen(azul, 2.4)                            # iguais (tracinhos), a seta mostra o arraste a partir do meio
+        p.drawLine(QPointF(3, 22), QPointF(29, 22))
+        pen(cinza, 1.4)
+        for x in (9.5, 22.5):
+            p.drawLine(QPointF(x - 1.5, 25.5), QPointF(x + 1.5, 18.5))
+        pen(laranja, 1.6, Qt.DashLine)
+        p.drawLine(QPointF(16, 22), QPointF(16, 6))
+        ponto(16, 22)
+        pen(laranja, 1.8)
+        p.drawLine(QPointF(16, 6), QPointF(27, 6))
+        p.setBrush(laranja)
+        p.drawPolygon(QPolygonF([QPointF(29, 6), QPointF(25, 3.5), QPointF(25, 8.5)]))
+        p.setBrush(Qt.NoBrush)
     elif nome == "ret_centro":
         pen(azul, 2.0)
         p.drawRect(QRectF(5, 8, 22, 16))

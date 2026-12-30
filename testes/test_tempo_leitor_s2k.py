@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import pytest
+
 from nucleo import leitor_s2k as L
 from nucleo.modelador import escrever_s2k
 from testes.modelos_grandes import andaime_solto, portico_misto
@@ -68,7 +70,10 @@ TABLE:  "Y"
 def test_mesmas_tabelas_que_o_leitor_antigo(tmp_path):
     arq = tmp_path / "casos.$2k"
     arq.write_text(CASOS, encoding="utf-8")
-    assert _iguais(L.ler_tabelas(arq), _antigo(arq))
+    assert _iguais(L.ler_tabelas(arq, conferir=False), _antigo(arq))     # G=nan, H=inf: só o parser (tempo-64)
+    from nucleo.sap.entrada_valida import ArquivoInvalido
+    with pytest.raises(ArquivoInvalido):
+        L.ler_tabelas(arq)                                                # na abertura normal: recusado
     for k, m in enumerate((andaime_solto(2, 1, 2, n_combos=3), portico_misto(True))):
         p = escrever_s2k(m, tmp_path / f"m{k}.$2k")
         assert _iguais(L.ler_tabelas(p), _antigo(p))

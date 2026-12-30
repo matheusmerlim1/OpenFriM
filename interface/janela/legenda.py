@@ -39,6 +39,10 @@ class LegendaMixin:
         larg, alt = tam
         pos = self._pos_legenda()
         x, y, w, h = pos if pos else (1 - larg - 0.12, 0.5 - alt / 2, larg + 0.06, alt)
+        face = getattr(self, "_face_legenda", None)
+        if face and face != "Pior das faces":                # casca-4: a legenda diz a face (como o SW Simulation)
+            from nucleo import idioma as I
+            nome += "\n" + I.t(face)
         tit_leg = nome + "\n(" + un + ")" if un else nome
         self._legenda_dados = {"titulo": tit_leg, "lo": float(lo), "hi": float(hi), "mapa": est.mapa,
                                "n_cores": int(est.n_cores), "notas": {float(k): v for k, v in notas.items()},

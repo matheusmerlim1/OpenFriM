@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from nucleo import lista_material as LM, modelador as MD
-from nucleo.detalhe import comprimento_corte as CC, estado as E, folha as FO
+from nucleo.detalhe import comprimento_corte as CC, estado as E, folha as FO, tabela as TB
 from nucleo.detalhe.lista import NOTA, NOTA_EIXO, lista_corte
 from nucleo.edicao.secoes import secao_parametrica
 from testes.detalhe_modelos import portico
@@ -83,11 +83,11 @@ def test_lista_corte_e_eixo():
 def test_rodape_da_lista_conforme_a_opcao():
     m = portico()
     d = FO.gerar(m, E.novo(), pref={})
-    assert d.linhas[-1] == NOTA
+    assert TB.rodape(d.linhas).endswith(NOTA)
     est = E.novo()
     est["opcoes"]["eixo"] = True
     d2 = FO.gerar(m, est, pref={})
-    assert d2.linhas[-1] == NOTA_EIXO and d2.lista.massa_total > d.lista.massa_total
+    assert TB.rodape(d2.linhas).endswith(NOTA_EIXO) and d2.lista.massa_total > d.lista.massa_total
 
 
 def test_eixos_em_lote_iguais_aos_do_perfil_3d():

@@ -10,6 +10,7 @@ from interface.janela.lista_material import botao_lista
 from interface.janela.ribbon_soldagem import botoes as botoes_soldagem
 from interface.janela.ribbon_trelica import aba_pau_de_carga
 from interface.janela.constantes import TENSAO_VISTA
+from interface.icones_unicos2 import VARIANTE
 from interface.janela.paineis_laterais import PaineisMixin
 
 
@@ -101,24 +102,25 @@ class RibbonMixin(PaineisMixin):
         p.separador()
         p.coluna([c("padrao", "Padrões de carga", self.editar_padroes, "Padrões e tipos de carga (painel à esquerda)"),
                   c("combinacao", "Combinações", lambda: self.editor.editar("Combinações"), "Combinações de carga"),
-                  c("tabela", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
-                    "Mostrar todas as cargas na vista")])
+                  c("tabela_cargas", "Ver todas as cargas", lambda: self.cb_vista.setCurrentText("Cargas (todas)"),
+                    "Mostrar todas as cargas na vista", demo="tabela")])
         # 5) ANÁLISE E AJUSTES
         p = cm.aba("6 Análise e ajustes", "Analisar o modelo e ajustar parâmetros")
         p.widget(self.cb_combo, "Combinação / padrão")
         self.ac_nova_combo = c("combinacao", "Combinações", lambda: self.nova_combinacao(),
                                "Criar combinação de cargas (padrões × fatores); a seta abre editar / gerar pela norma")
         self.bt_combos = p.grande(self.ac_nova_combo, [
-            c("tabela", "Nova combinação…", lambda: self.nova_combinacao(),
+            c("combo_nova", "Nova combinação…", lambda: self.nova_combinacao(),
               "Criar combinação de cargas: escolher os padrões e o fator de cada um"),
-            c("tabela", "Editar a combinação escolhida…", lambda: self.nova_combinacao(self.cb_combo.currentText()),
+            c("combo_editar", "Editar a combinação escolhida…",
+              lambda: self.nova_combinacao(self.cb_combo.currentText()),
               "Editar a combinação escolhida em Combinação / padrão"),
-            c("norma", "Gerar combinações pela norma", self.gerar_combinacoes_norma,
+            c("combo_norma", "Gerar combinações pela norma", self.gerar_combinacoes_norma,
               "Criar todas as combinações da norma do modelo (aba Norma) a partir do tipo de cada padrão"),
-            c("norma", "Sugestão de combinações…", lambda: self.sugestao_combinacoes(),
+            c("combo_sugestao", "Sugestão de combinações…", lambda: self.sugestao_combinacoes(),
               "Ver antes como ficariam as combinações da norma com os carregamentos do modelo (fator de cada "
               "padrão, de onde vem) e criar só as escolhidas"),
-            c("tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
+            c("combo_tabela", "Tabela de combinações", lambda: self.mostrar_aba("Combinações"),
               "Ver todas as combinações no painel Modelo (consulta; duplo clique edita à esquerda)")])
         from interface.janela import casca_ribbon as _CR      # Modelo de análise Barras | Cascas (27/dez)
         _CR.combo_modelo(self, p)
@@ -131,9 +133,10 @@ class RibbonMixin(PaineisMixin):
         p.grande(self.ac_rodar)
         botao_otimizada(self, p, c)                            # Análise otimizada (22/dez); Relatório: só na aba 7
         p.separador()
-        p.coluna([c("tabela", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós"),
-                  c("tabela", "Exibição", lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
-                    "Vista, escala da deformada, textos"),
+        p.coluna([c("tabela_nos", "Nós", lambda: self.mostrar_aba("Nós"), "Tabela de nós", demo="tabela"),
+                  c("exibicao", "Exibição",
+                    lambda: (self._docks["Exibição"].show(), self._docks["Exibição"].raise_()),
+                    "Vista, escala da deformada, textos", demo="tabela"),
                   c("opcoes_grafico", "Opções do gráfico", self.opcoes_grafico,
                     "Unidades, casas decimais, faixa e tamanho da legenda, escala da deformada (como o SOLIDWORKS "
                     "Simulation)")])
@@ -156,7 +159,8 @@ class RibbonMixin(PaineisMixin):
             a = c(icone_, nome, lambda v=vista: self.mostrar_resultado(v), dica)
             a.setCheckable(True)
             self.ac_res[chave] = a
-            p.grande(a, [c(icone_, t, lambda v=v: self.mostrar_resultado(v), f"Mostrar: {v}") for t, v in variantes])
+            p.grande(a, [c(VARIANTE.get(t, icone_), t, lambda v=v: self.mostrar_resultado(v), f"Mostrar: {v}")
+                         for t, v in variantes])
         res("desloc", "res_desloc", "Deslocamentos", "Deformada", "Deformada colorida pelo deslocamento |δ| (mm)")
         res("esforco", "res_esforco", "Esforços", "Esforço M3",
             "Força normal, cortantes, torção e momentos nas barras (seta: escolher qual)",
@@ -166,13 +170,16 @@ class RibbonMixin(PaineisMixin):
         res("tensao", "res_tensao", "Tensões", "Tensão de von Mises",
             "Tensões nas barras (seta: normal, axial, flexão, von Mises)",
             [(v, v) for v in TENSAO_VISTA])
+        from interface.janela.casca_face import combo_resultados
+        combo_resultados(self, p)                                   # Face da casca (só em Cascas; casca-4)
         p.grande(jch.acao_chumbador(self, c))                      # apoios em concreto: atende? (21/dez)
         res("razao", "razao", "Razão (norma)", "Razão (norma)",
             "Utilização de cada barra pela norma (rode Verificar norma)")
         res("modelo", "sem_resultado", "Sem resultado", "Modelo (seções)", "Volta a mostrar só o modelo")
         self.botao_animar(p, c)                                     # Animar a deformada (SW Simulation)
         p.separador()
-        self.ac_aisc = c("norma", "Verificar norma", self.verificar, "Verificar as barras pela norma escolhida", "F6")
+        self.ac_aisc = c("verificar_norma", "Verificar norma", self.verificar,
+                         "Verificar as barras pela norma escolhida", "F6", demo="norma")
         p.grande(self.ac_aisc)
         self.ac_comparar = c("comparar", "Comparar normas…", self.comparar_normas,
                              "Verificar por várias normas e ver o parecer comparando os resultados", "Shift+F6")
@@ -224,14 +231,17 @@ class RibbonMixin(PaineisMixin):
         # 7) REFERÊNCIA: cada norma (equações, fatores de carga, passo a passo das contas) — pedido 09/dez
         p = cm.aba("8 Referência", "Normas usadas: a matemática, os fatores de carga e o passo a passo das contas")
         from nucleo.normas import NORMAS as _NORMAS
-        p.grande(c("tabela", "Como o programa calcula", lambda: self.abrir_referencia("Como o programa calcula"),
-                   "Análise, tensões e o fator 0 a 1 da escala de cores"))
-        p.grande(c("combinacao", "Fatores de carga", lambda: self.abrir_referencia("Combinações e fatores de carga"),
-                   "γ, ψ0 e combinações de cada norma; as combinações do modelo em padrão × fator"))
+        p.grande(c("como_calcula", "Como o programa calcula", lambda: self.abrir_referencia("Como o programa calcula"),
+                   "Análise, tensões e o fator 0 a 1 da escala de cores", demo="tabela"))
+        p.grande(c("fatores_carga", "Fatores de carga",
+                   lambda: self.abrir_referencia("Combinações e fatores de carga"),
+                   "γ, ψ0 e combinações de cada norma; as combinações do modelo em padrão × fator",
+                   demo="combinacao"))
         p.separador()
-        for _n in _NORMAS:
-            p.grande(c("norma", _n, lambda n=_n: self.abrir_referencia(n),
-                       f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada"))
+        for _i, _n in enumerate(_NORMAS):                      # cada norma com a sua capa (ícone próprio, 29/dez)
+            p.grande(c(f"ref_norma_{_i}", _n, lambda n=_n: self.abrir_referencia(n),
+                       f"{_NORMAS[_n]['titulo']}: fatores, equações e o passo a passo da barra mais solicitada",
+                       demo="norma"))
         # EN 12811-1 (norma de andaime) foi para a aba 3, grupo Norma (23/dez); a janela de referência lista todas
         from interface.detalhe.aba import aba_detalhamento
         aba_detalhamento(self, cm, c)                          # 9) DETALHAMENTO: folhas de desenho (28/dez)

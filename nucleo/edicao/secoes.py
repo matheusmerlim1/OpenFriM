@@ -132,7 +132,9 @@ def normalizar_como_sap(s: dict) -> dict:
     if forma == "Pipe" and d > 0 and 0 < tw <= d / 2:
         e = tubo_exato(d, tw)
         s["AS2"] = s["AS3"] = e["AS"]
-        if all(abs(float(s.get(k) or 0) / e[v] - 1) < 0.01 for k, v in (("Area", "A"), ("I33", "I"), ("I22", "I"))):
+        sem = not float(s.get("Area") or 0) > 0            # casca-5: Pipe só com t3/tw (sem Area): o SAP2000 calcula
+        if sem or all(abs(float(s.get(k) or 0) / e[v] - 1) < 0.01
+                      for k, v in (("Area", "A"), ("I33", "I"), ("I22", "I"))):
             s.update(Area=e["A"], I33=e["I"], I22=e["I"], TorsConst=e["J"], S33=e["S"], S22=e["S"], Z33=e["Z"],
                      Z22=e["Z"])
     elif forma == "Channel" and float(s.get("t2") or 0) > 0 and float(s.get("tf") or 0) > 0:

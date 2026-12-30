@@ -1,5 +1,6 @@
 {
  "exato": {
+  "Cascas": "Cáscaras",
   "Configurar cascas": "Configurar cáscaras",
   "Geral (malha e padrões)": "General (malla y valores por defecto)",
   "Elemento das barras": "Elemento de las barras",
@@ -53,7 +54,10 @@
   "aba horizontal": "ala horizontal",
   "aba vertical": "ala vertical",
   "alma": "alma",
-  "tubo": "tubo"
+  "tubo": "tubo",
+  "Barras (beam): cada membro é um elemento de barra com as propriedades do perfil — a análise de sempre, com todos os motores e análises e a verificação pela norma.": "Barras (beam): cada miembro es un elemento de barra con las propiedades del perfil — el análisis de siempre, con todos los motores y análisis y la verificación por la norma.",
+  "Excluir casca": "Eliminar cáscara",
+  "as barras viram cascas pelas superfícies médias do perfil; motor: solver interno": "las barras se convierten en cáscaras por las superficies medias del perfil; motor: solver interno"
  },
  "modelos": {
   "{} item(ns): barras com as paredes da seção e áreas de casca. Modelo de análise: {}.": "{0} ítem(s): barras con las paredes de la sección y áreas de cáscara. Modelo de análisis: {1}.",

@@ -88,7 +88,7 @@ def retangulo(prims, caminhos: dict) -> QRectF:
         if t == "l":
             xs += [p[1], p[3]]
             ys += [-p[2], -p[4]]
-        elif t in ("ls", "lc"):
+        elif t in ("ls", "lc", "le"):
             r = caminhos[k].boundingRect()
             if not r.isEmpty() or r.width() or r.height():
                 xs += [r.left(), r.right()]
@@ -146,13 +146,16 @@ def pintar(pt, prims, caminhos: dict, cor: QColor, realce: bool = False):
                 w, h = img.width() * s, img.height() * s
                 pt.drawImage(QRectF(r.x() + (r.width() - w) / 2, r.y() + (r.height() - h) / 2, w, h), img)
             continue
-        esp = p[-1] if t in ("l", "ls", "c") else p[2] if t == "lc" else 0.18
+        esp = p[-1] if t in ("l", "ls", "c", "le") else p[2] if t == "lc" else 0.18
         caneta = QPen(QColor(p[3]) if t == "lc" and not realce else cor, esp)
         caneta.setCapStyle(Qt.FlatCap)
+        if t == "le":                                    # eixo/linha de centro: traço-ponto (mm do papel)
+            from nucleo.detalhe.primitivas import TRACO_PONTO
+            caneta.setDashPattern([d / max(esp, 1e-3) for d in TRACO_PONTO])
         pt.setPen(caneta)
         if t == "l":
             pt.drawLine(QPointF(p[1], -p[2]), QPointF(p[3], -p[4]))
-        elif t in ("ls", "lc"):
+        elif t in ("ls", "lc", "le"):
             pt.drawPath(caminhos[k])
         elif t == "c":
             pt.setBrush(Qt.NoBrush)
@@ -164,7 +167,7 @@ def pintar(pt, prims, caminhos: dict, cor: QColor, realce: bool = False):
 
 
 def caminhos(prims) -> dict:
-    return {k: caminho_lote(p[1]) for k, p in enumerate(prims) if p[0] in ("ls", "lc")}
+    return {k: caminho_lote(p[1]) for k, p in enumerate(prims) if p[0] in ("ls", "lc", "le")}
 
 
 def distancia(a, b) -> float:

@@ -1,6 +1,7 @@
 """Análise otimizada › rodar, aplicar e relatório (rodada 52 de organização: tirado de interface/otimizada_ui.py, 365
 linhas): a cópia do modelo na linha da tela (_foto), as variantes na linha de fundo (interface/otimizada_rodador) com
-progresso, tempo restante e Cancelar, a tabela/gráfico ao terminar, Aplicar ao modelo e o relatório comparativo.
+progresso, tempo restante e Cancelar, a tabela/gráfico ao terminar e o relatório comparativo (o Adotar no modelo
+mora em interface/otimizada_adotar desde 29/dez).
 Mesmo texto de antes; DialogoOtimizada herda ExecucaoOtimizadaMixin e otimizada_ui reexporta _foto."""
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ class ExecucaoOtimizadaMixin:
             self.cfg.setValue("otimizada/motor", self.cb_motor.currentData())
         self.resultados, self.normas_rodadas, self.fator_rodado = [], normas, self.sp_fator.value()
         self.variaveis_rodadas, self.faixas_rodadas = list(self.variaveis), self.faixas_texto()   # p/ o relatório
+        self.valores_rodados = self.valores_por_variavel()            # ordem da faixa dos gráficos em linha
         n = self._n_pedidas = min(self.total(), F.LIMITE_RODADAS)
         self.barra.setRange(0, n)
         self.barra.setValue(0)
@@ -97,7 +99,7 @@ class ExecucaoOtimizadaMixin:
         from nucleo.otimizacao.rodar import otimo
         res, fator = self.resultados, self.fator_rodado
         self.tabela.preencher(res, self.variaveis_rodadas, self.normas_rodadas, fator)
-        self.grafico.mostrar(res, fator)
+        self.grafico.mostrar(res, fator, self.normas_rodadas, self.valores_rodados)
         k = otimo(res, fator)
         tempo = sum(r.get("segundos", 0) for r in res)
         pedidas = getattr(self, "_n_pedidas", len(res))
@@ -105,31 +107,15 @@ class ExecucaoOtimizadaMixin:
             f"Ótima: {res[k]['nome']} — massa {RL.br(res[k]['massa'], 1)} kg, razão máxima "
             f"{RL.br(res[k]['razao_max'])}." if k is not None else
             f"Nenhuma variante atende todas as normas com razão ≤ {RL.br(fator, 2)}."))
-        for b in (self.bt_aplicar, self.bt_relatorio):
-            b.setEnabled(bool(res))
+        self.bt_relatorio.setEnabled(bool(res))
+        self._sel_mudou()
         self.lb_eta.setText(f"cancelado: {len(res)} de {pedidas} variantes (a ótima é só entre estas)"
                             if len(res) < pedidas else "")
         self.barra.setValue(self.barra.maximum())
         self.abas.setCurrentIndex(1)
         self._atualizar_total()
 
-    # ---- aplicar / relatório --------------------------------------------------------------------------------------
-    def aplicar(self) -> str | None:
-        i = self.tabela.escolhida()
-        if i is None or not self.resultados or self._aplicar is None:
-            return None
-        r = self.resultados[i]
-        if i == 0 and not self._aplicou:
-            self.lb_aplicado.setText("A variante Atual é o próprio modelo — nada a aplicar.")
-            return None
-        txt = self._aplicar(self.variaveis_rodadas, r["valores"])
-        self._aplicou = True
-        marcadas = {ln.var["chave"] for ln in self.linhas if ln.marcada()}
-        self._montar_linhas(marcadas)                         # os valores atuais agora são os da variante
-        self._atualizar_total()
-        self.lb_aplicado.setText(f"{r['nome']} aplicada ao modelo (Ctrl+Z desfaz).")
-        return txt
-
+    # ---- relatório (Adotar: interface/otimizada_adotar) ---------------------------------------------------------
     def gerar_relatorio(self, saida: str | Path | None = None, formatos=None) -> dict:
         if not self.resultados:
             return {}
@@ -146,6 +132,6 @@ class ExecucaoOtimizadaMixin:
         base = Path(saida)
         out = RL.gerar({k: base.with_suffix(RL.FORMATOS[k]) for k in formatos}, self.resultados,
                        self.variaveis_rodadas, self.normas_rodadas, self.fator_rodado, self.faixas_rodadas,
-                       Path(str(getattr(self.proj, "arquivo", ""))).stem)
+                       Path(str(getattr(self.proj, "arquivo", ""))).stem, self.valores_rodados)
         self.lb_aplicado.setText("Relatório: " + ", ".join(Path(a).name for a in out.values()))
         return out

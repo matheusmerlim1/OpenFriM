@@ -1,0 +1,6 @@
+{
+ "modelos": {
+  "folha {} {}: texto {} longe da sua cota": "sheet {0} {1}: text {2} far from its dimension",
+  "folha {} {}: {} par(es) de setas fundidas nas cotas {}": "sheet {0} {1}: {2} pair(s) of merged arrows in the {3} dimensions"
+ }
+}

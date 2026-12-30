@@ -7,7 +7,8 @@ análise de 1ª ordem, razão por barra). Nada volta para o modelo do usuário. 
 do modelo de cada vez; as combinações de cada variante usam o paralelo de nucleo/paralelo, limitado a 1/6 da RAM).
 
 resumo da variante: massa (kg), razão máxima e barra que governa por norma, atende (todas ≤ fator), maior
-deslocamento (mm) e maior reação (kN) nas combinações verificadas, tempo (s) e erro (se houve).
+deslocamento (mm), maior reação (kN) e maior tensão normal nas barras (MPa, 29/dez) nas combinações verificadas,
+tempo (s) e erro (se houve).
 otimo(resultados, fator): a mais leve que atende todas as normas com razão ≤ fator. Sem Qt."""
 from __future__ import annotations
 
@@ -23,7 +24,14 @@ class Cancelado(Exception):
 
 
 def _max_desloc_reacao(pv) -> tuple[float, float]:
-    d = r = 0.0
+    return _maximos(pv)[:2]
+
+
+def _maximos(pv) -> tuple[float, float, float]:
+    """(deslocamento mm, reação kN, tensão MPa) máximos nas combinações verificadas. A tensão é a "Tensão normal
+    máx." da vista de resultados (Projeto.tensao_elementos: |P|/A + |M3|/S33 + |M2|/S22, como o Frame stresses
+    do SAP2000), a maior de todas as barras."""
+    d = r = s = 0.0
     for rod in pv.rodadas.values():
         try:
             U = pv.deslocamentos_sap(rod)[:, :3]
@@ -33,7 +41,26 @@ def _max_desloc_reacao(pv) -> tuple[float, float]:
                 r = max(r, float(np.sqrt(sum(float(x.get(k, 0) or 0) ** 2 for k in ("F1", "F2", "F3")))))
         except (ValueError, KeyError, IndexError, TypeError):
             continue
-    return d, r
+        try:
+            t = pv.tensao_elementos(rod, "normal")
+            if len(t):
+                s = max(s, float(np.max(t)))
+            s = max(s, _tensao_cascas(pv, rod))
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            continue
+    return d, r, s
+
+
+def _tensao_cascas(pv, rod) -> float:
+    """Maior tensão normal nas cascas (face pior, nucleo.casca_tensoes), em MPa. r49: no modelo em CASCAS as barras
+    viram cascas e a malha não tem elemento de barra — a "maior tensão" da Análise otimizada saía 0 em toda variante."""
+    from nucleo import casca_config as CC
+    if not CC.em_cascas(pv.sap):
+        return 0.0
+    from nucleo.casca_tensoes import cascas
+    cas = cascas(pv, rod.combo, rod)
+    t = None if cas is None else cas.get("normal")
+    return float(np.max(t)) if t is not None and len(t) else 0.0
 
 
 def resumir(m, res: dict, fator: float) -> dict:
@@ -63,7 +90,7 @@ def rodar_variante(proj, variaveis: list[dict], valores: dict, normas: list[str]
     t0 = time.time()
     m = V.copiar(proj.sap)
     out = {"valores": dict(valores), "massa": None, "normas": {}, "razao_max": None, "governa": None,
-           "atende": False, "desloc": None, "reacao": None, "erro": None, "avisos": []}
+           "atende": False, "desloc": None, "reacao": None, "tensao": None, "erro": None, "avisos": []}
     pv = None
     try:
         out["avisos"] = V.aplicar(m, variaveis, valores)
@@ -75,7 +102,7 @@ def rodar_variante(proj, variaveis: list[dict], valores: dict, normas: list[str]
                 raise Cancelado()
         res = verificar_normas(pv, normas, "1a", motor, fonte, progresso=prog)
         out.update(resumir(m, res, fator))
-        out["desloc"], out["reacao"] = _max_desloc_reacao(pv)
+        out["desloc"], out["reacao"], out["tensao"] = _maximos(pv)
     except Cancelado:
         raise
     except Exception as e:  # noqa: BLE001 — uma variante que falha não para as outras
@@ -139,7 +166,7 @@ def otimo(resultados: list[dict], fator: float = 1.0) -> int | None:
 
 def variacao(base: dict, r: dict, chave: str) -> float | None:
     """Variação relativa (fração) de r em relação à base no campo `chave` ("massa", "desloc", "reacao",
-    "razao_max" ou "norma:<nome>")."""
+    "razao_max", "tensao" ou "norma:<nome>")."""
     def val(x):
         if chave.startswith("norma:"):
             return (x.get("normas", {}).get(chave[6:]) or {}).get("razao")

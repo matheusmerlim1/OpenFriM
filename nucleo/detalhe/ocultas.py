@@ -209,7 +209,8 @@ def partir(S, si, a, b):
 
 def aplicar(geo, g3d, md: str, cache: dict | None = None):
     """A vista com as linhas ocultas removidas (ou separadas para o tracejado) — a mesma geo se nada muda."""
-    if md not in ("removidas", "tracejadas") or geo.nome == "iso" or not len(geo.barras) or geo.nome not in P.NOMES:
+    if md not in ("removidas", "tracejadas") or geo.nome == "iso" or not len(geo.barras) or \
+            not (geo.nome in P.NOMES or geo.nome.startswith("lig:")):          # detalhe de ligação também
         return geo
     g3d = geo.fonte or g3d
     cont = np.asarray(geo.contorno, float).reshape(-1, 2, 2)

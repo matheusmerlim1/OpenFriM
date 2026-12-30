@@ -13,8 +13,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from nucleo import idioma as I
 from nucleo.detalhe import ampliado as AM, baloes as B, consolidada as CO, corte as CT, cotas as C
-from nucleo.detalhe import cotas_usuario as CU, estado as E
+from nucleo.detalhe import cotas_usuario as CU, estado as E, ligacoes as LG
 from nucleo.detalhe import folhas as FL, formatos as F, geral as GE, projecao as P, tabela as T, unica as UN
+from nucleo.detalhe.conjunto import _area_iso, _lista_conjunto, _vista_iso
 from nucleo.detalhe.lista import COLUNAS, NOTA, NOTA_EIXO, lista_corte
 
 PR_H = 2.5                 # mm: altura do texto das cotas (nucleo/detalhe/primitivas.H_COTA)
@@ -84,21 +85,6 @@ class Desenho:
     padrao: list | None = None            # folhas automáticas escolhidas (estado sem folhas): FL.fixar(est, padrao)
 
 
-def _area_iso(formato: str, x_tab: float, proib: list, mod=None) -> F.Ret:
-    r, c, g = F.moldura(formato, mod), F.carimbo(formato, mod), T.FOLGA
-    alto = F.Ret(r.x + g, c.y2 + g, x_tab - r.x - 2 * g, r.y2 - c.y2 - 2 * g)
-    cheio = F.Ret(r.x + g, r.y + g, min(x_tab, c.x) - r.x - 2 * g, r.h - 2 * g)
-    a = max((alto, cheio), key=lambda q: q.w * q.h if q.w > 0 and q.h > 0 else -1)
-    return a
-
-
-def _vista_iso(geo, area: F.Ret, ed: dict, nome_conj: str, esc_folha=None) -> Vista:
-    n = esc_folha or F.escala_que_cabe(geo.largura, geo.altura, area.w - 2 * PAD_VISTA, area.h - 2 * PAD_VISTA - 8)
-    x0, y0, x1, y1 = geo.caixa
-    tit = f"{I.t(P.NOMES['iso'])} — {nome_conj}".upper() if nome_conj else I.t(P.NOMES["iso"])
-    return Vista("iso", tit, geo, n, (area.x + area.w / 2, area.y + area.h / 2 + 4), (x0 + x1) / 2, (y0 + y1) / 2)
-
-
 def _orto(geos: dict, formato: str, proib: list, ed: dict, esc_folha=None, mod=None) -> list[Vista]:
     """Frontal em cima à esquerda, superior embaixo dela, lateral à direita — menor 1:n em que cabem sem tocar no
     carimbo nem na imagem."""
@@ -140,12 +126,15 @@ def _aplicar_vista(v: Vista, ed: dict):
 
 
 def _escalonar_el(cs: list, escala: float):
-    """Elevação a menos de 1,5 texto da anterior no papel (níveis quase iguais) começa oculta — o texto não se
-    sobrepõe; o usuário pode mostrá-la (Mostrar cotas ocultas)."""
+    """Elevação perto demais da de baixo no papel: perde os nomes (1 linha por peça) e, se ainda não couber,
+    começa oculta — o texto não se sobrepõe; o usuário pode mostrá-la (Mostrar cotas ocultas)."""
     ultimo = None
     for c in sorted((c for c in cs if c["tipo"] == "el"), key=lambda c: c["a"]):
         y = c["a"] / escala
-        if ultimo is not None and y - ultimo < (2.8 if c.get("nome") else 1.5) * PR_H:   # com nome: 2 linhas
+        n = len(str(c.get("nome") or "").split(" / ")) if c.get("nome") else 0
+        if ultimo is not None and n and y - ultimo < 3.6 * PR_H + 2.6 * (n - 1):
+            c["nome_linha"] = True                  # sem lugar embaixo: o nome na mesma linha do nível
+        if ultimo is not None and y - ultimo < 1.5 * PR_H:
             c["oculta_auto"] = True
             continue
         ultimo = y
@@ -172,7 +161,8 @@ def _baloes(v: Vista, lista, est: dict):
     hw, hh = v.meia
     loc = {f: v.local(*p) for f, p in v.geo.meio.items()}
     its = [(it.numero, it.chave, it.barras) for it in lista.itens]
-    for b in B.automaticos(its, loc, hw, hh):
+    ext = {f: (v.local(*v.geo.eixos[k, 0]), v.local(*v.geo.eixos[k, 1])) for k, f in enumerate(v.geo.barras)}
+    for b in B.automaticos(its, loc, hw, hh, ext):
         e = est["baloes"].get(b["chave"]) or {}
         if isinstance(e.get("pos"), (list, tuple)) and len(e["pos"]) == 2:
             b["pos"] = (float(e["pos"][0]), float(e["pos"][1]))
@@ -195,7 +185,7 @@ def _baloes_usuario(v: Vista, lista, est: dict):
                          "pos": tuple(u.get("pos") or (ponta[0] + 10, ponta[1] + 10)), "oculto": False})
 
 
-def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala: float | None) -> dict:
+def _campos(m, est: dict, pref: dict, lista, n_folha: int, total: int, escala) -> dict:
     mats = sorted({it.material for it in lista.itens if it.material})
     auto = {"titulo": str(getattr(m, "titulo", "") or ""), "escala": F.escala_texto(escala) if escala else "",
             "numero": f"{n_folha:02d}",
@@ -214,7 +204,7 @@ def chave_modelo(m) -> int:
     bs = tuple((f, b["i"], b["j"], b.get("secao"), b.get("ang"), b.get("cardinal"))
                for f, b in sorted(m.barras.items()))
     js = tuple((n, tuple(map(float, p))) for n, p in sorted(m.juntas.items()))
-    rs = repr(sorted((getattr(m, "restricoes", None) or {}).items(), key=lambda kv: str(kv[0])))
+    rs = repr(sorted((getattr(m, "restricoes", None) or {}).items(), key=lambda kv: str(kv[0]))) + P.chave_blocos(m)
     return hash((bs, js, repr(sorted(m.secoes.items(), key=lambda kv: kv[0])), repr(m.materiais), rs))
 
 
@@ -223,8 +213,21 @@ class _Geos(dict):
 
     def __init__(self, m):
         super().__init__()
-        self.g3d = P.geo3d(m)
+        from nucleo.detalhe import quebra as Q
+        self.g3d_inteiro = P.geo3d(m)          # a prancha geral usa a geometria inteira
+        self.g3d, _q = Q.aplicar(self.g3d_inteiro)    # conjuntos muito afastados: vista interrompida
+        self._inteiras: dict = {}
+        self.iso = P.melhor_iso(self.g3d)     # direção da isométrica (a de maior área das 4 do SOLIDWORKS)
         self.extra: dict = {}                 # prancha geral: eixos e pórtico (nucleo/detalhe/geral)
+
+    def inteira(self, tipo):
+        """Vista sem interrupção (prancha geral)."""
+        if self.g3d is self.g3d_inteiro:
+            return self[tipo]
+        if tipo not in self._inteiras:
+            from dataclasses import replace
+            self._inteiras[tipo] = replace(P.projetar(self.g3d_inteiro, tipo), fonte=self.g3d_inteiro)
+        return self._inteiras[tipo]
 
     def __missing__(self, tipo):
         self[tipo] = P.projetar(self.g3d, tipo)
@@ -289,6 +292,7 @@ def gerar(m, est: dict | None = None, pref: dict | None = None, nome_conjunto: s
     pref = E.prefs() if pref is None else pref
     eixo = bool((est.get("opcoes") or {}).get("eixo"))
     geos, lista = _do_modelo(m, cache, eixo)
+    P.usar_iso(geos.iso)
     with C.guardando({} if cache is None else cache.setdefault("cotas", {})):
         return _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo)
 
@@ -298,7 +302,8 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
     linhas = lista.linhas()
     ws = T.larguras(cab, linhas)
     if linhas:
-        linhas.append(I.t(NOTA_EIXO if eixo else NOTA))   # rodapé (texto corrido na largura da tabela)
+        for t in (I.t(NOTA_EIXO if eixo else NOTA), lista.rodape_aux()):   # rodapé: texto na largura da tabela
+            linhas += T.quebrar(t, sum(ws) - 2 * T.PAD) if t else []
     ed = est["vistas"]
     nome = est["carimbo"].get("titulo") or str(getattr(m, "titulo", "") or nome_conjunto or "")
     regs_l, pre, tabs = FL.registros(est), {}, (linhas, ws, CO.tabela(m, lista))
@@ -321,7 +326,9 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
         fo.nome = FL.nome(regs.get(fo.id, {}), fo.numero)
         fo.titulo = FL.titulo(regs.get(fo.id, {}), fo.tipo)
         _editar_vistas(fo, ed)
-        AM.vistas(fo, est)                           # vistas de detalhe das chamadas ligadas
+        fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
+        AM.vistas(fo, est, m)                        # vistas de detalhe das chamadas ligadas (fora das notas)
+        folhas[k + 1:k + 1] = LG.seguintes(m, fo, folhas, est, geos, lista)   # "Detalhes", "Detalhes de ligação"
         CT.vistas(fo, est, geos.g3d)                 # vistas em corte das linhas de corte
         _ocultas(fo, est, geos)
         if cores and fo.tipo == "geral":
@@ -330,6 +337,9 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
         for v in fo.vistas:
             v.cores = cores
             b = FL.base(v.id) if v.id in auto else None
+            if getattr(v, "anotar", None) or (getattr(v, "circulo", None) and not v.geo.secoes):    # detalhe
+                from nucleo.detalhe import detalhe_auto as DT
+                _cotas(m, v, est, (getattr(v, "anotar", None) or DT.anotar)(m, v, lista))
             if b in ("iso", "u:iso"):
                 _baloes(v, lista, est)
                 continue
@@ -340,11 +350,13 @@ def _gerar(m, est, pref, nome_conjunto, assinatura, geos, lista, eixo=False) -> 
             elif b in GE.IDS:
                 _cotas(m, v, est, GE.anotar(m, v, lista, est, fo.extras.get("rotulos") or {}))
             _baloes_usuario(v, lista, est)          # também nas ortogonais automáticas (Autobalão na folha 2)
-        fo.notas = [n for n in est["notas"] if str(n.get("folha")) in (fo.id, str(fo.numero))]
         fo.assinatura = assinatura
         e1 = fo.escala or next((v.escala for v in fo.vistas if v.nome != "iso"),       # a das ortogonais
                                fo.vistas[0].escala if fo.vistas else None)
-        fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), e1)
+        e1 = "INDICADA" if not fo.escala and len({round(v.escala, 6) for v in fo.vistas}) > 1 else e1
+        fo.extras["_e1"] = e1
+    for fo in folhas:                                # depois do laço: a folha de detalhes pode ter entrado
+        fo.campos = _campos(m, est, pref, lista, fo.numero, len(folhas), fo.extras.pop("_e1", None))
     CU.aplicar(m, folhas, est)
     return Desenho(folhas, lista, cab, linhas, ws, est, padrao=None if est["folhas"] else regs_l)
 
@@ -372,13 +384,10 @@ def _montar(r, est, geos, lista, m, tabs, nome):
     cont = []
     if r["tipo"] == "conjunto":
         proib = [F.carimbo(fmt, mod)]
-        dist = T.distribuir(F.moldura(fmt, mod), proib, len(linhas), sum(ws), reserva=T.H_TIT)
+        dist, x_tab, rc = _lista_conjunto(F.moldura(fmt, mod), proib[0], linhas, ws, ct)
         fo.blocos = dist[0]
-        x_tab = min([b.ret.x for b in dist[0]], default=F.moldura(fmt, mod).x2)
-        rc = CO.colocar(F.moldura(fmt, mod), proib[0], UN.ocupados(dist[0]), ct["w"], ct["h"]) if ct else None
         if rc is not None:
             fo.extras["consolidada"] = (rc, ct)
-            x_tab = min(x_tab, rc.x)
         fo.vistas.append(_vista_iso(geos["iso"], _area_iso(fmt, x_tab, proib, mod), est["vistas"], nome, esc))
         cont = dist[1:]
     elif r["tipo"] == "unica":

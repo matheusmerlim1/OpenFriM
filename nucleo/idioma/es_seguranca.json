@@ -1,0 +1,27 @@
+{
+ "exato": {
+  "sem acesso à assinatura do pacote": "sin acceso a la firma del paquete",
+  "manifesto sem a lista de arquivos": "manifiesto sin la lista de archivos",
+  "manifesto grande demais": "manifiesto demasiado grande",
+  "chave pública do OpenFriM ainda não configurada": "clave pública de OpenFriM aún no configurada",
+  "assinatura malformada": "firma malformada",
+  "a assinatura é de outro arquivo": "la firma es de otro archivo",
+  "assinatura não confere com a chave do OpenFriM": "la firma no coincide con la clave de OpenFriM",
+  "o arquivo não é o que foi assinado (SHA-256 diferente)": "el archivo no es el que fue firmado (SHA-256 diferente)",
+  "assinatura grande demais": "firma demasiado grande",
+  "o arquivo não tem nenhuma tabela 'TABLE:' — não é um arquivo de texto do SAP2000 (.$2k/.s2k) ou está corrompido": "el archivo no tiene ninguna tabla 'TABLE:' — no es un archivo de texto de SAP2000 (.$2k/.s2k) o está dañado"
+ },
+ "modelos": {
+  "Atualização recusada: {}. Nada foi instalado.": "Actualización rechazada: {0}. No se instaló nada.",
+  "Arquivos do OpenFriM alterados ou corrompidos ({}). Reinstale pela página oficial do programa.": "Archivos de OpenFriM alterados o dañados ({0}). Reinstale desde la página oficial del programa.",
+  "{}: caminho inválido no manifesto": "{0}: ruta no válida en el manifiesto",
+  "{}: alterado": "{0}: alterado",
+  "{}: faltando": "{0}: faltante",
+  "arquivo {} grande demais ({} MB; limite {} MB) — não parece um modelo do SAP2000 em texto": "archivo {0} demasiado grande ({1} MB; límite {2} MB) — no parece un modelo de SAP2000 en texto",
+  "falta o campo '{}' numa linha do arquivo — arquivo incompleto ou corrompido": "falta el campo '{0}' en una línea del archivo — archivo incompleto o dañado",
+  "dado do OpenFriM ilegível no arquivo (JSON: {}) — arquivo corrompido": "dato de OpenFriM ilegible en el archivo (JSON: {0}) — archivo dañado",
+  "valor inválido no arquivo ({}: {}) — arquivo corrompido ou editado à mão": "valor inválido en el archivo ({0}: {1}) — archivo dañado o editado a mano",
+  "nó {}: coordenada não finita depois da conversão de unidades — arquivo corrompido": "nudo {0}: coordenada no finita después de la conversión de unidades — archivo dañado",
+  "tabela \"{}\", registro {}: {}={} não é um número finito — arquivo corrompido ou editado à mão; corrija o valor e abra de novo": "tabla \"{0}\", registro {1}: {2}={3} no es un número finito — archivo dañado o editado a mano; corrija el valor y ábralo de nuevo"
+ }
+}
