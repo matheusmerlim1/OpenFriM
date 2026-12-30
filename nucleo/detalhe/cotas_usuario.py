@@ -169,11 +169,19 @@ def prims(c: dict) -> list:
         s = 1.0 if dt >= 0 else -1.0
         out += [_seta(*arc[0], s * math.sin(t1), -s * math.cos(t1)),
                 _seta(*arc[-1], -s * math.sin(t2), s * math.cos(t2))]
-        for tt, p in ((t1, a), (t2, b)):
-            if np.hypot(*(p - o)) < R:
+        ate = c.get("eixo_ate") or (0.0, 0.0)          # a linha de centro da peça já é a perna (traço-ponto)
+        for tt, p, e in ((t1, a, ate[0]), (t2, b, ate[1])):
+            if np.hypot(*(p - o)) < R and e < R + 1.45:
                 out.append(("l", o[0], o[1], o[0] + (R + 1.5) * math.cos(tt), o[1] + (R + 1.5) * math.sin(tt), FINA))
-        tm = t1 + dt / 2
-        out.append(("t", o[0] + (R + 3.5) * math.cos(tm), o[1] + (R + 3.5) * math.sin(tm) - 1.2, H_COTA, t, "cb", 0.0))
+        from nucleo.detalhe.angulo_lugar import R_TXT, angulo_texto
+        tm = angulo_texto(t1, dt, R, c.get("txt_fora"))
+        if c.get("txt_fora"):                           # texto fora do setor: o arco se estende até ele
+            te = t1 + dt if c["txt_fora"][0] > 0 else t1
+            ext = [(o[0] + R * math.cos(te + (tm - te) * i / 6), o[1] + R * math.sin(te + (tm - te) * i / 6))
+                   for i in range(7)]
+            out += [("l", *ext[i], *ext[i + 1], FINA) for i in range(6)]
+        out.append(("t", o[0] + (R + R_TXT) * math.cos(tm), o[1] + (R + R_TXT) * math.sin(tm) - 1.2, H_COTA, t, "cb",
+                    0.0))
         return out
     p, q = (np.asarray(x, float) for x in c["pts"])
     d = direcao(c["modo"], p, q)

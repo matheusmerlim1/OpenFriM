@@ -35,13 +35,15 @@ class _Ctx:
         self.cx = [r for r in ocup or () if not any(abs(r.x - m.x) + abs(r.y - m.y) < 0.05 for m in meus)]
         self.cx += [DL.caixa_solda(s["pos"][0], s["pos"][1], 1.0 if s["pos"][0] >= s["ponta"][0] else -1.0,
                                    s.get("tip")) for s in sols if s.get("pos") is not None]
+        self.cx += list(getattr(v, "caixas_ang", None) or ())       # texto dos ângulos (arco_livre.marcar)
         R = np.asarray([(r.x, r.y, r.x2, r.y2) for r in self.cx], float).reshape(-1, 4)
         self.R = R
         self.RS = np.stack([R[:, [0, 1, 2, 1]], R[:, [2, 1, 2, 3]], R[:, [2, 3, 0, 3]], R[:, [0, 3, 0, 1]]],
                            axis=1).reshape(-1, 2, 2) if len(R) else np.zeros((0, 2, 2))
         rp = float(getattr(v, "circulo", None) or 0.0) / v.escala or max(v.meia)
         self.rp, self.raio = rp, (rp if getattr(v, "circulo", None) else rp * 1e3)
-        fs = {c["barra"] for c in rots if c.get("barra") in v.geo.barras}
+        fs = {f for c in rots if c.get("barra") in v.geo.barras for f in [c["barra"]] + list(c.get("outras") or ())
+              if f in v.geo.barras}
         self.O = {f: outras(v, f) for f in fs}
         self.P = {f: casco(v, f) for f in fs}
         self.Q = {f: cascos(v, f) for f in fs}
@@ -134,6 +136,8 @@ class _Ctx:
         if melhor is not None:
             i = melhor[2]
             ver([j for j in range(i - 2, i + 3) if 0 <= j < len(ps) and j % 3])
+            if any(melhor[0][:6]):        # 30/dez (basket E): o ponto limpo podia estar entre os pulados
+                ver([j for j in range(len(ps)) if j % 3 and abs(j - i) > 2])
             c["ponta"] = melhor[1]
 
     def livre(self, c) -> bool:
@@ -158,9 +162,10 @@ def _chave(v, rots, sols, ocup, angs) -> tuple:
         return tuple(round(float(a), 3) for a in np.asarray(x, float).ravel())
     g = v.geo
     return (v.escala, v.cx, v.cy, getattr(v, "circulo", None), r(g.eixos), r(g.contorno), tuple(map(str, g.barras)),
-            tuple((str(c.get("barra")), str(c["texto"]), r(c["ponta"]), r(c.get("pos") or ())) for c in rots),
+            tuple((str(c.get("barra")), str(c["texto"]), r(c["ponta"]), r(c.get("pos") or ()),
+                   tuple(map(str, c.get("outras") or ()))) for c in rots),
             tuple((r(c["ponta"]), r(c.get("pos") or ()), r(c.get("pontas2") or ())) for c in sols),
-            tuple((r(c["pts"]), c.get("lado")) for c in angs if c.get("tipo") == "dang"),
+            tuple((r(c["pts"]), c.get("lado"), str(c.get("txt_fora"))) for c in angs if c.get("tipo") == "dang"),
             tuple((round(q.x, 3), round(q.y, 3), round(q.w, 3), round(q.h, 3)) for q in ocup or ()),
             r(getattr(v, "evitar_pontas", None) or ()), r(getattr(v, "linhas_ang", None) or ()))
 
@@ -178,13 +183,17 @@ def livrar(v, rots: list, sols: list, ocup=None, angs=()) -> None:
         return
     k = _chave(v, rots, sols, ocup, angs)
     if k in _CACHE:
-        for c, (p, q) in zip(rots, _CACHE[k]):
-            c["ponta"], c["pos"] = p, q
+        r, sq = _CACHE[k]
+        for c, (p, q, f) in zip(rots, r):
+            c["ponta"], c["pos"], c["barra"] = p, q, f
+        for s, q in zip(sols, sq):
+            if q is not None and s.get("pos") is not None and tuple(q) != tuple(s["pos"]):
+                _trocar_caixa(ocup, s, q)
         return
     _livrar(v, rots, sols, ocup, angs, cs)
     if len(_CACHE) > 256:
         _CACHE.clear()
-    _CACHE[k] = [(c.get("ponta"), c.get("pos")) for c in rots]
+    _CACHE[k] = ([(c.get("ponta"), c.get("pos"), c.get("barra")) for c in rots], [s.get("pos") for s in sols])
 
 
 def _livrar(v, rots, sols, ocup, angs, cs) -> None:
@@ -195,13 +204,13 @@ def _livrar(v, rots, sols, ocup, angs, cs) -> None:
         k = X.custo(c, c["ponta"])
         if X.enc[c["barra"]]:
             return k[1] or k[2]
-        return k[1] or k[3] or (k[2] and X.livre(c))
+        return k[0] or k[1] or k[3] or (k[2] and X.livre(c))   # nem sobre texto nem cruzando outra chamada (CT H)
 
-    def tenta(mudar, desfazer) -> bool:
+    def tenta(mudar, desfazer, aceita=None) -> bool:
         nonlocal atual
         mudar()
         n = X.nota()
-        if n[0] <= atual[0] and n < atual:
+        if n[0] <= atual[0] and n < atual and (aceita is None or aceita()):
             atual = n
             return True
         desfazer()
@@ -210,6 +219,15 @@ def _livrar(v, rots, sols, ocup, angs, cs) -> None:
         if ruim(c):
             antes = c["ponta"]
             tenta(lambda: X.escolher(c), lambda: c.__setitem__("ponta", antes))
+    for c in cs:                     # 30/dez (basket E): outra peça do mesmo item, do lado livre do nó
+        for g in c.get("outras") or () if ruim(c) else ():
+            antes = (c["barra"], c["ponta"])
+
+            def outra(g=g):
+                c["barra"] = g
+                X.escolher(c)
+            if tenta(outra, lambda: (c.__setitem__("barra", antes[0]), c.__setitem__("ponta", antes[1]))):
+                break
     for c in cs:
         if not ruim(c):
             continue
@@ -230,11 +248,67 @@ def _livrar(v, rots, sols, ocup, angs, cs) -> None:
                 break
     for c in cs:
         if ruim(c):
-            _vaga(X, c, cs, tenta) or _empurrar(X, c, cs, tenta)
+            _vaga(X, c, cs, tenta, lambda: not ruim(c)) or _vaga(X, c, cs, tenta) or _empurrar(X, c, cs, tenta)
+    if any(X.custo(c, c["ponta"])[0] for c in cs):
+        _solda_mais_longe(v, rots, sols, ocup, angs, cs, X)
 
 
-def _vaga(X, c, cs, tenta) -> None:
-    """Uma vaga acima/abaixo da coluna do rótulo c (dentro da faixa do círculo)."""
+def _solda_mais_longe(v, rots, sols, ocup, angs, cs, X) -> None:
+    """30/dez (CT H: o "Item 29" só chega ao perfil cruzando a seta da solda, que sobe por dentro do vão do nó): o
+    símbolo da solda anda ao longo da própria seta (os comprimentos de detalhe_lugar.L_SOLDA) e as chamadas ruins
+    escolhem de novo o ponto da peça — fica quando a nota melhora sem o símbolo nem a seta cruzarem peça."""
+    from nucleo.detalhe import detalhe_lugar as DL
+    S = DL.segs_geo(v)
+
+    def defeitos(s) -> int:
+        return DL.ret_segs(DL.caixa_solda(s["pos"][0], s["pos"][1], 1.0 if s["pos"][0] >= s["ponta"][0] else -1.0,
+                                          s.get("tip")), S) + int(DL.cruzamentos(s["ponta"], s["pos"], S).sum())
+    velhas = [DL.caixa_solda(s["pos"][0], s["pos"][1], 1.0 if s["pos"][0] >= s["ponta"][0] else -1.0, s.get("tip"))
+              for s in sols if s.get("pos") is not None]
+    oc = [r for r in ocup or () if not any(abs(r.x - q.x) + abs(r.y - q.y) < 0.05 for q in velhas)]
+    atual = X.nota()
+    for s in [s for s in sols if s.get("pos") is not None and not s.get("pontas2")]:
+        p, q0 = np.asarray(s["ponta"], float), tuple(s["pos"])
+        u = np.asarray(q0, float) - p
+        L0 = float(np.hypot(*u))
+        if L0 < 1e-6:
+            continue
+        d0 = defeitos(s)
+        for L in sorted(DL.L_SOLDA, key=lambda L: abs(L - L0)):
+            if abs(L - L0) < 0.1:
+                continue
+            antes = [(o, o["ponta"], o["pos"]) for o in cs]
+            s["pos"] = tuple(p + u / L0 * L)
+            Y = _Ctx(v, rots, sols, oc, angs)
+            for o in cs:
+                if any(Y.custo(o, o["ponta"])[:4]):
+                    Y.escolher(o)
+            nY = [Y.nota()]
+
+            def tentaY(mudar, desfazer, aceita=None, Y=Y, nY=nY) -> bool:
+                mudar()
+                n = Y.nota()
+                if n < nY[0] and (aceita is None or aceita()):
+                    nY[0] = n
+                    return True
+                desfazer()
+                return False
+            for o in cs:                               # e a chamada que ainda cruza: outra vaga da coluna
+                if Y.custo(o, o["ponta"])[0]:
+                    _vaga(Y, o, cs, tentaY)
+            n = Y.nota()
+            if defeitos(s) <= d0 and n[0] <= atual[0] and n < atual:
+                novo, s["pos"] = s["pos"], q0
+                _trocar_caixa(ocup, s, novo)           # o lugar novo do símbolo no lugar do velho
+                return
+            s["pos"] = q0
+            for o, x, y in antes:
+                o["ponta"], o["pos"] = x, y
+
+
+def _vaga(X, c, cs, tenta, aceita=None) -> bool:
+    """Uma vaga acima/abaixo da coluna do rótulo c (dentro da faixa do círculo); com aceita, só a que a satisfaz
+    (30/dez, basket C: a 1ª vaga que melhorava ainda deixava a chamada cruzando o montante; a seguinte, limpa)."""
     from nucleo.detalhe import detalhe_lugar as DL
     col = [o for o in cs if (o["pos"][0] < 0) == (c["pos"][0] < 0)]
     ys = [o["pos"][1] for o in col]
@@ -252,7 +326,7 @@ def _vaga(X, c, cs, tenta) -> None:
 
         def volta():
             c["pos"], c["ponta"] = antes
-        if tenta(muda, volta):
+        if tenta(muda, volta, aceita):
             return True
     return False
 
@@ -283,3 +357,15 @@ def _empurrar(X, c, cs, tenta) -> bool:
             if tenta(muda, volta):
                 return True
     return False
+
+
+def _trocar_caixa(ocup, s, q) -> None:
+    """O símbolo da solda s vai para q; a caixa dele em ocup também."""
+    from nucleo.detalhe import detalhe_lugar as DL
+
+    def cx(x):
+        return DL.caixa_solda(x[0], x[1], 1.0 if x[0] >= s["ponta"][0] else -1.0, s.get("tip"))
+    if ocup is not None:
+        v = cx(s["pos"])
+        ocup[:] = [r for r in ocup if abs(r.x - v.x) + abs(r.y - v.y) >= 0.05] + [cx(q)]
+    s["pos"] = tuple(q)

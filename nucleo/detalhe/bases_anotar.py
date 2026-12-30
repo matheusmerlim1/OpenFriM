@@ -262,6 +262,8 @@ def anotar(m, v, lista) -> list[dict]:
     from nucleo.detalhe.detalhe_rota import aparar_setas
     aparar_setas(v, sol)
     DL.recruzar(v, rot, sol)
+    from nucleo.detalhe import arco_livre as AL                 # seta do rótulo longe da seta do ângulo (CT A,
+    AL.afastar(v, rot, sol, ang, ocup, linhas_cota)              # Item 17 na diagonal): outro raio
     feito = [{"id": f"{v.id}:geo", "tipo": "dgeo", "prims": geo, "lado": 0.0, "texto": ""}]
     feito += cad + els + ang + sol + rot
     return feito + BP.anotar(m, v, feito)

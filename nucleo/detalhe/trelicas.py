@@ -253,16 +253,20 @@ def anotar(m, v, lista) -> list[dict]:
     S = DL.segs_geo(v)
     chamadas: list = []
     rots = []
+    fs = dict(zip(FUNCOES, (t.sup, t.mont, t.diag, t.inf)))
     for funcao, f in _por_funcao(m, t, v.nome):
         q = v.local(*np.mean([pv(m.barras[f]["i"]), pv(m.barras[f]["j"])], axis=0))
         rots.append({"id": f"{v.id}:rot:{funcao}", "tipo": "drot", "texto": _rotulo(lista, f, funcao),
-                     "ponta": q, "barra": f, "lado": 0.0})
+                     "ponta": q, "barra": f, "lado": 0.0,     # outras peças da função (chamada_livrar, basket C)
+                     "outras": [g for g in fs[funcao] if g != f and g in v.geo.barras]})
     ang, sol, dirs = _diagonal(m, v, t, pv)
+    DL.angulos(ang, S, ocup)                          # antes dos rótulos: a chamada não passa no texto (basket C)
     DL.rotulos(v, rots, ocup, chamadas, x=hw + X_ROT, juntas=[c["ponta"] for c in sol])
-    DL.angulos(ang, S, ocup)
     DL.soldas(sol, dirs, S, ocup, chamadas)
     from nucleo.detalhe.detalhe_rota import aparar_setas
     aparar_setas(v, sol)
+    from nucleo.detalhe import arco_livre as AL
+    AL.marcar(v, ang)                                 # o livrar também evita o arco e o texto do ângulo
     DL.recruzar(v, rots, sol)
     return cs + ang + sol + rots + _tabela(v, rots, hh)
 

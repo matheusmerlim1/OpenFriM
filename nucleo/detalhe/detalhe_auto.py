@@ -294,9 +294,9 @@ def _rotulos(m, v, lista) -> list[dict]:
                     math.hypot(q[0] - v.cx, q[1] - v.cy))
         f = min(cands[num], key=chave)
         usadas.add(_direcao(v, f))
-        por[num] = (chave(f), f, v.geo.meio[f])
+        por[num] = (chave(f), f, v.geo.meio[f], [g for g in cands[num] if g != f and g in com and g not in fundo])
     out, mesma = [], {}
-    for num, (_d, f, q) in sorted(por.items()):
+    for num, (_d, f, q, outras) in sorted(por.items()):
         it = lista.itens[num - 1]
         p = tuple(v.local(*q))
         k = (round(p[0], 1), round(p[1], 1), it.titulo)
@@ -306,7 +306,7 @@ def _rotulos(m, v, lista) -> list[dict]:
             c["texto"] = f"{I.t('Itens')} {', '.join(map(str, c['nums']))}: {it.titulo}"
             continue
         c = {"id": f"{v.id}:rot:{num}", "tipo": "drot", "texto": f"{I.t('Item')} {num}: {it.titulo}",
-             "ponta": p, "barra": f, "lado": 0.0, "nums": [num]}
+             "ponta": p, "barra": f, "lado": 0.0, "nums": [num], "outras": outras}   # outras peças do item
         mesma[k] = c
         out.append(c)
     for c in out:
@@ -362,7 +362,8 @@ def anotar(m, v, lista) -> list[dict]:
     para_esquerda(v, rot, sol, ocup, linhas)              # peça só alcançável pela esquerda (rodada 8)
     from nucleo.detalhe.chamada_livrar import livrar
     livrar(v, rot, sol, ocup, ang)                        # chamada pelo lado livre, seta longe de nó/arco (8b)
-    AL.afastar(v, rot, sol, ang, ocup)                    # seta ainda junto do arco: o arco muda de raio
+    AL.afastar(v, rot, sol, ang, ocup, [tuple(map(tuple, x)) for c in cad + els   # seta junto do arco: outro
+                                        for x in _segs(prims_cota(c, hw, hh, v.escala, v.cx, v.cy))])   # raio
     extra = []
     if str(v.id).startswith("lig:"):                      # detalhe típico de ligação: nota de execução
         from nucleo.detalhe import ligacoes as LG

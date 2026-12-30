@@ -95,7 +95,7 @@ def pernas(v, angs) -> np.ndarray:
     from nucleo.detalhe.primitivas import prims_cota
     hw, hh = v.meia
     out = [((p[1], p[2]), (p[3], p[4])) for c in angs if c.get("tipo") == "dang" and not c.get("oculta")
-           for p in prims_cota(c, hw, hh, v.escala, v.cx, v.cy)
+           for p in prims_cota(dict(c, eixo_ate=None), hw, hh, v.escala, v.cx, v.cy)   # com a que é eixo
            if p[0] == "l" and float(np.hypot(p[1] - c["pts"][0][0], p[2] - c["pts"][0][1])) < 1e-6]
     return np.asarray(out, float).reshape(-1, 2, 2)
 

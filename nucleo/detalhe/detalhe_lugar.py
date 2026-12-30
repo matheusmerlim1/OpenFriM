@@ -74,28 +74,9 @@ def caixa_texto(x, y, t, al="cb", h=H_TXT) -> F.Ret:
 
 
 def angulos(cs: list, S, ocupados: list, rmax: float | None = None, polis=()) -> None:
-    """Raio do arco (c["lado"]) de cada ângulo com o texto fora das barras (nem encostado: 0,3 mm) e dos outros
-    textos; no detalhe (rmax = raio do círculo no papel) o arco pode ir mais longe — ângulos fechados entre
-    diagonais (29/dez, detalhe da mão francesa: "34°" e "19,1°" sobre as barras), se o arco e o texto cabem nele."""
-    from nucleo.detalhe import aparar as AP, arco_livre as AL
-    for c in cs:
-        melhor = None
-        for texto, pts in [(c["texto"], c["pts"])] + list(c.pop("alts", None) or ()):   # ou com a outra referência
-            o, a, b = (np.asarray(p, float) for p in pts)
-            t1, t2 = math.atan2(*(a - o)[::-1]), math.atan2(*(b - o)[::-1])
-            tm = t1 + ((t2 - t1 + math.pi) % (2 * math.pi) - math.pi) / 2
-            for R in R_ANG + (R_EXTRA if rmax else ()):
-                x, y = o[0] + (R + 3.5) * math.cos(tm), o[1] + (R + 3.5) * math.sin(tm) - 1.2
-                r = caixa_texto(x, y, texto)
-                if R in R_EXTRA and not (R + 8.0 < rmax or AL.no_circulo(o, R, t1, tm, r, rmax)):
-                    continue
-                nota = 5 * ret_segs(F.Ret(r.x - 0.3, r.y - 0.3, r.w + 0.6, r.h + 0.6), S) + \
-                    10 * sum(r.cruza(q, 0.3) for q in ocupados) + 0.01 * R + \
-                    AP.pena_angulo(o, R, t1, tm, r, polis)        # sobre linha (5) pior que dentro da peça (4)
-                if melhor is None or nota < melhor[0]:
-                    melhor = (nota, R, r, texto, pts)
-        c["lado"], c["texto"], c["pts"] = melhor[1], melhor[3], melhor[4]
-        ocupados.append(melhor[2])
+    """Raio do arco e lugar do texto de cada ângulo (nucleo/detalhe/angulo_lugar)."""
+    from nucleo.detalhe.angulo_lugar import angulos as ang
+    ang(cs, S, ocupados, rmax, polis)
 
 
 MEIO = (0.3, 0.7)                           # trecho do meio da peça onde a chamada do rótulo aponta
@@ -347,6 +328,7 @@ def _lugar_solda(c, ds, S, ocupados, chamadas, polis) -> tuple:
     longe = [k for k, (a, b) in enumerate(S) if min(_dist(x, a, b) for x in pts) > 1.2] if len(S) else []
     S2 = S[longe] if len(longe) else np.zeros((0, 2, 2))
     melhor = None                                        # junta na face: a outra metade da face também
+    rente = _rentes(pts[0], S)
     for u in _vaos(ds + ([tuple(-np.asarray(ds[1], float))] if c.get("lado_n") and len(ds) > 1 else [])):
         for L in L_SOLDA:
             q = pts[0] + u * L
@@ -360,9 +342,21 @@ def _lugar_solda(c, ds, S, ocupados, chamadas, polis) -> tuple:
                              for x in pts for a, b in chamadas)
             ruim += 10 * sum(corre_sobre(x, q, S) + sobre_linha(x, q, S) for x in pts)   # seta sobre aresta
             ruim += 10 * AP.seta_dentro(pts[0], q, polis) + 3 * (u @ c.get("lado_n", u) < c.get("lado_c", -1))
+            ruim += 3 * bool(len(rente) and (rente @ u > COS_RENTE).any())   # 30/dez, CT H: rente à aresta
             if melhor is None or ruim + 0.02 * L < melhor[0]:
                 melhor = (ruim + 0.02 * L, q, r)
     return melhor
+
+
+COS_RENTE = math.cos(math.radians(20.0))   # seta da solda a menos de 20° de uma aresta que sai da junta
+
+
+def _rentes(p, S) -> np.ndarray:
+    """Direções (unitárias) das arestas de S que saem do ponto p (a junta da solda)."""
+    S = np.asarray(S, float).reshape(-1, 2, 2)
+    out = [(b - a) if np.hypot(*(a - p)) < 0.3 else (a - b) for a, b in S
+           if min(np.hypot(*(a - p)), np.hypot(*(b - p))) < 0.3 and np.hypot(*(b - a)) > 0.5]
+    return np.asarray([d / np.hypot(*d) for d in out], float).reshape(-1, 2)
 
 
 def _toca(p, q, a, b, tol: float = 0.3) -> bool:

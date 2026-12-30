@@ -16,6 +16,7 @@ from nucleo.detalhe import detalhe_lugar as DL
 ESQ_X = 8.0            # mm do papel além do círculo (ou da cota mais à esquerda)
 OMBRO_TXT = 5.0        # do ponto da chamada ao fim do texto (chamadas.OMBRO + 1)
 MEIO = DL.MEIO
+TOL_ARESTA = 0.01      # fração do raio do círculo: ponto da peça tão perto da aresta de outra está nela
 
 
 def _pontos(geo, k, c, R) -> list:
@@ -46,9 +47,11 @@ def precisa(geo, centro, R: float) -> bool:
     if len(dono) != len(cont):
         return False
     c = np.asarray(centro, float)
+    from nucleo.detalhe.chamada_livre import dist_segs
     for k in range(len(geo.barras)):
         O = cont[dono != k]
-        ps = _pontos(geo, k, c, R)
+        # 30/dez (basket E): o ponto na aresta de outra peça (a diagonal toca o banzo) "passava" rente a ela
+        ps = [p for p in _pontos(geo, k, c, R) if not len(O) or dist_segs(p, O).min() > TOL_ARESTA * R]
         if not ps or any(not DL.cruzamentos(p, (c[0] + R, p[1]), O).any() for p in ps):
             continue
         if any(not DL.cruzamentos(p, (c[0] - R, p[1]), O).any() for p in ps):
